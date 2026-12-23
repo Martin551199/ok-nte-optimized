@@ -9,7 +9,7 @@ if (!(Test-Path -LiteralPath (Join-Path $working 'main.py') -PathType Leaf)) {
 }
 
 $payload = Join-Path $PSScriptRoot 'payload'
-$backup = Join-Path $install ('patch-backups\v1.6.3-martin.1-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+$backup = Join-Path $install ('patch-backups\v1.6.3-optimized.1-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 $entries = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'patch-files.txt')
 foreach ($file in $entries) {
     if ($file -notmatch '^(src|ok|ok_import|assets)/[a-zA-Z0-9_./-]+$' -or $file.Split('/') -contains '..') {
@@ -32,5 +32,5 @@ foreach ($file in $entries) {
     New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $payload $file) -Destination $target -Force
 }
-Write-Host 'OK-NTE v1.6.3-martin.1 patch installed.'
+Write-Host 'OK-NTE v1.6.3-optimized.1 patch installed.'
 Write-Host "Backup $backup"

@@ -4,7 +4,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parents[1]
 paths = (root / "tools/patch-files.txt").read_text(encoding="utf-8").splitlines()
-out = root / "dist/ok-nte-v1.6.3-martin.1-windows-patch.zip"
+out = root / "dist/ok-nte-v1.6.3-optimized.1-windows-patch.zip"
 out.parent.mkdir(exist_ok=True)
 with ZipFile(out, "w", ZIP_DEFLATED, compresslevel=9) as archive:
     for filename in ("README.md", "LICENSE", "LICENSE-MaaNTE", "NOTICE.md"):

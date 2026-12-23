@@ -1,6 +1,6 @@
 # OK-NTE 本地增强版
 
-**v1.6.3-martin.1** 基于 OK-NTE v1.6.3 China，适配 Windows 上的《异环》简体中文界面。
+**v1.6.3-optimized.1** 基于 OK-NTE v1.6.3 China，适配 Windows 上的《异环》简体中文界面。
 
 ## 来源与许可证
 
@@ -11,7 +11,7 @@
 ## 安装
 
 1. 准备已能正常启动的 [OK-NTE v1.6.3](https://github.com/BnanZ0/ok-nte/releases/tag/v1.6.3)，退出主程序和启动器。
-2. 从 [Releases](../../releases) 下载 `ok-nte-v1.6.3-martin.1-windows-patch.zip`，解压后在该目录打开 PowerShell。
+2. 从 [Releases](../../releases) 下载 `ok-nte-v1.6.3-optimized.1-windows-patch.zip`，解压后在该目录打开 PowerShell。
 3. 运行下面的命令，把示例路径换成自己的 OK-NTE 安装目录。
 
 ```powershell
