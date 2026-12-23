@@ -621,7 +621,7 @@ class HeistPathB(HeistPathA):
         -    -1     : 只切当前最大的那个键位
         -     n     : 只切重新排序后的【第 n 个】角色
         """
-        config_keys = list(self.config.get(self.CONF_FIGHTER, []))
+        config_keys = self._role_keys(self.CONF_FIGHTER)
         if not config_keys:
             dead_keys = set(self._dead_fighter_keys)
             config_keys = [item for item in config_keys if item not in dead_keys]

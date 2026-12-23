@@ -527,6 +527,14 @@ class TaskExecutor:
             task.disable()
             task.unpause()
 
+    def stop_automation(self):
+        """Stop active and queued automation while keeping trigger preferences."""
+        self.pause()
+        for task in tuple(self.onetime_tasks):
+            if task.enabled:
+                task._paused = False
+                task.disable()
+
     def _start_thread_locked(self):
         if self.thread is None:
             # Application shutdown must not be held hostage by a custom

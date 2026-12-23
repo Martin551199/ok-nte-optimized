@@ -356,7 +356,30 @@ class BaseNTETask(
             vertical_variance=0.005,
             frame=frame,
         )
-        # self.log_debug(f"is_in_team {box}")
+        if box is None and frame.shape[:2] == (720, 1280):
+            # At 720p the HP slash is just 8 pixels wide. Corroborate a weak
+            # slash with two separate party hotkeys before accepting this HUD.
+            candidate = self.find_one(
+                Labels.health_bar_slash,
+                mask_function=iu.mask_corners,
+                horizontal_variance=0.01,
+                vertical_variance=0.005,
+                threshold=0.45,
+                frame=frame,
+            )
+            if candidate:
+                hits = 0
+                for index in range(4):
+                    if self.find_one(
+                        f"char_{index + 1}_text",
+                        threshold=0.78,
+                        mask_function=iu.mask_outside_white_rect,
+                        horizontal_variance=0.005,
+                        frame=frame,
+                    ):
+                        hits += 1
+                        if hits == 2:
+                            return candidate
         return box
 
     def in_team(self):
@@ -380,7 +403,8 @@ class BaseNTETask(
             self.log_warning("in_team exist_count is 0")
             return False, -1, 0
 
-        current = self.get_current_char_index(char_count=exist_count)
+        # The active slot can be the last one and has no numbered hotkey.
+        current = self.get_current_char_index(char_count=min(len(arr), exist_count + 1))
         if current != -1 and safe_get(arr, current) is None:
             exist_count += 1
 

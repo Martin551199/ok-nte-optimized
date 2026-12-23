@@ -49,6 +49,8 @@ def _diagonal_blend(base: QPixmap, top: QPixmap, progress: float) -> QPixmap:
     return pixmap
 
 EXPANDED_WIDTH = 216
+MIN_EXPANDED_WIDTH = 132
+MAX_EXPANDED_WIDTH = 420
 COMPACT_WIDTH = 60
 ICON_TEXT_SPACING = 8
 COLLAPSE_DURATION = 180
@@ -175,6 +177,55 @@ class NavItem(QPushButton):
         self.icon_label.setPixmap(_diagonal_blend(self._fill_from, self._fill_to, progress))
 
 
+class NavigationResizeGrip(QFrame):
+    """Handle at the sidebar's right edge for resizing the expanded sidebar."""
+
+    def __init__(self, navigation):
+        super().__init__(navigation)
+        self.navigation = navigation
+        self._press_x = None
+        self._press_width = 0
+        self.setObjectName("navigationResizeGrip")
+        self.setFixedWidth(8)
+        self.setCursor(Qt.CursorShape.SplitHCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setAccessibleName("调整侧边栏宽度")
+        self.setToolTip("拖动调整侧边栏宽度")
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._press_x = event.globalPosition().x()
+            self._press_width = self.navigation.width()
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._press_x is not None:
+            delta = round(event.globalPosition().x() - self._press_x)
+            self.navigation.set_expanded_width(self._press_width + delta)
+            event.accept()
+        else:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._press_x is not None and event.button() == Qt.MouseButton.LeftButton:
+            self._press_x = None
+            self.navigation.expanded_width_changed.emit(self.navigation.expanded_width)
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
+            step = 12 if event.key() == Qt.Key.Key_Right else -12
+            self.navigation.set_expanded_width(self.navigation.expanded_width + step)
+            self.navigation.expanded_width_changed.emit(self.navigation.expanded_width)
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+
 class NavigationView(QWidget):
     """A sidebar of titled sections plus pinned bottom items.
 
@@ -184,6 +235,7 @@ class NavigationView(QWidget):
 
     current_changed = Signal(str)
     compact_changed = Signal(bool)
+    expanded_width_changed = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -192,6 +244,7 @@ class NavigationView(QWidget):
         self._items = {}
         self._sections = {}
         self._compact = False
+        self.expanded_width = EXPANDED_WIDTH
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
         self._group.buttonClicked.connect(lambda button: self.current_changed.emit(button.key))
@@ -204,9 +257,10 @@ class NavigationView(QWidget):
         scroll = QScrollArea(self)
         self._scroll = scroll
         scroll.verticalScrollBar().valueChanged.connect(self.update)
+        scroll.horizontalScrollBar().valueChanged.connect(self.update)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         contents = QWidget()
         contents.setObjectName("scrollContents")
         scroll.setWidget(contents)
@@ -233,13 +287,27 @@ class NavigationView(QWidget):
         layout.addWidget(separator)
         layout.addLayout(self._bottom)
         layout.addWidget(self.collapse_button)
-        self.setFixedWidth(EXPANDED_WIDTH)
+        self.setFixedWidth(self.expanded_width)
 
         self._animation = QVariantAnimation(self)
         self._animation.setDuration(COLLAPSE_DURATION)
         self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._animation.valueChanged.connect(lambda width: self.setFixedWidth(int(width)))
         self._animation.finished.connect(self._finish_resize)
+        self._resize_grip = NavigationResizeGrip(self)
+        self._resize_grip.raise_()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        grip = getattr(self, "_resize_grip", None)
+        if grip is not None:
+            grip.setGeometry(self.width() - grip.width(), 0, grip.width(), self.height())
+
+    def set_expanded_width(self, width: int) -> None:
+        self.expanded_width = max(MIN_EXPANDED_WIDTH, min(width, MAX_EXPANDED_WIDTH))
+        if not self._compact:
+            self._animation.stop()
+            self._finish_resize()
 
     def add_section(self, key: str, title: str = None) -> None:
         if key in self._sections:
@@ -328,7 +396,10 @@ class NavigationView(QWidget):
             return
         self._compact = compact
         self.collapse_button.setText(self.tr("Expand") if compact else self.tr("Collapse"))
-        target = COMPACT_WIDTH if compact else EXPANDED_WIDTH
+        target = COMPACT_WIDTH if compact else self.expanded_width
+        self._resize_grip.setHidden(compact)
+        if compact:
+            self._scroll.horizontalScrollBar().setValue(0)
         self._animation.stop()
         if compact:
             self._show_text(False)
@@ -341,7 +412,7 @@ class NavigationView(QWidget):
         self.compact_changed.emit(compact)
 
     def _finish_resize(self, width=None) -> None:
-        self.setFixedWidth(width if width is not None else (COMPACT_WIDTH if self._compact else EXPANDED_WIDTH))
+        self.setFixedWidth(width if width is not None else (COMPACT_WIDTH if self._compact else self.expanded_width))
         if not self._compact:
             self._show_text(True)
 
@@ -372,7 +443,7 @@ class NavigationView(QWidget):
             # area above the list is off limits.
             clip = QRectF(0, top, self.width(), self.height() - top)
         else:
-            clip = QRectF(0, top, self.width(), viewport.height())
+            clip = QRectF(QRect(viewport.mapTo(self, QPoint(0, 0)), viewport.size()))
         rect = rect.intersected(clip)
         if rect.isEmpty():
             return

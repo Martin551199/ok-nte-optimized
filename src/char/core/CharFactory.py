@@ -80,26 +80,54 @@ def get_char_by_impl_id(task: "BaseCombatTask", index: int, impl_id: str, confid
     return get_char_by_id(task, index, "", confidence=confidence, impl_id=impl_id)
 
 
-def get_char_by_pos(task: "BaseCombatTask", box: "Box", index: int, old_char: BaseChar | None):
-    # Retrieve CustomCharManager and test match
+def identify_char_by_pos(task: "BaseCombatTask", box: "Box", old_char: BaseChar | None):
+    """Identify a portrait before selecting the implementation for the whole party."""
     from src.char.custom.CustomCharManager import CustomCharManager
 
     manager = CustomCharManager()
     cropped = box.crop_frame(task.frame)
-    # Fast path check: if we already have an old_char, specifically test its matching only
-    if old_char and old_char.confidence > 0.8:
+    if old_char and old_char.confidence > 0.8 and old_char.char_id != "unknown":
         is_match, match_id, sim = manager.match_feature(task, cropped, target_char=old_char.char_id)
-        if is_match and match_id == old_char.char_id:
-            return _build_char_instance(task, index, match_id, sim, manager)
+        if is_match and match_id == old_char.char_id and sim > 0.8:
+            return match_id, sim
 
-    # Perform Full DB Scan using the memory-cached match_feature
     is_match, match_id, sim = manager.match_feature(task, cropped)
+    return (match_id if is_match else None), sim
 
-    if is_match and match_id:
-        return _build_char_instance(task, index, match_id, sim, manager)
 
+def get_char_by_pos(task: "BaseCombatTask", box: "Box", index: int, old_char: BaseChar | None):
+    match_id, sim = identify_char_by_pos(task, box, old_char)
+    if match_id:
+        return get_char_by_id(task, index, match_id, confidence=sim)
     task.log_info(f"No match found for char {index + 1} set as default char")
     return BaseChar(task, index, char_id="unknown")
+
+
+def resolve_team_preset(presets, char_ids):
+    """Prefer a fixed preset, then a complete roster. Slot order breaks ties only."""
+    fixed = next((preset for preset in presets if preset["is_fixed"]), None)
+    if fixed:
+        return fixed, f"固定 · {fixed['name']}"
+    roster = set(char_ids)
+    if not char_ids or not all(char_ids) or "unknown" in roster or len(roster) != len(char_ids):
+        return None, "队员识别不完整，使用角色默认出招表"
+
+    matches = []
+    ordered = []
+    for preset in presets:
+        # An implementation without an associated portrait can only be pinned manually.
+        members = [slot["char_id"] for slot in preset["slots"] if slot["char_id"] or slot["impl_id"]]
+        if len(members) == len(char_ids) and set(members) == roster:
+            matches.append(preset)
+            if members == list(char_ids):
+                ordered.append(preset)
+    if not matches:
+        return None, "未匹配队伍，使用角色默认出招表"
+    if len(matches) > 1:
+        if len(ordered) != 1:
+            return None, "多套方案匹配，使用角色默认出招表，可手动固定"
+        matches = ordered
+    return matches[0], f"自动匹配 · {matches[0]['name']}"
 
 
 def get_char_feature_by_pos(

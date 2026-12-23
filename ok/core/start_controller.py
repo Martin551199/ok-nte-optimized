@@ -154,6 +154,7 @@ class StartController:
     def do_start(self, task=None, exit_after=False, from_queue=False):
         if from_queue and task is not None and not isinstance(task, int) and not self.is_task_pending(task):
             logger.info(f'do_start skipped, {task} was cancelled or already started')
+            self.starting = False
             return False
         if not from_queue:
             # Direct callers (headless run_task) skip start(), so track the task here;
@@ -233,6 +234,8 @@ class StartController:
                     logger.info(f"enable_after_start task {start_task}")
                     add_task_to_enable(start_task)
 
+            if self._cancelled():
+                return False
             lock, pending = self._pending
             with lock:
                 if task is not None and not isinstance(task, int) and task not in pending:
@@ -250,8 +253,12 @@ class StartController:
                 add_task_to_enable(waiting_task)
 
             for task in tasks_to_enable:
+                if self._cancelled():
+                    return False
                 self._mark_task_enabled(task)
 
+            if self._cancelled():
+                return False
             og.executor.start()
             communicate.starting_emulator.emit(True, None, 0)
             return True

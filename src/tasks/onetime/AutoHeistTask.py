@@ -3,7 +3,7 @@ import time
 from dataclasses import dataclass
 from threading import Event
 
-from ok import TaskDisabledException
+from ok import TaskDisabledException, WaitFailedException
 
 from src import text_white_color
 from src.combat.BaseCombatTask import BaseCombatTask
@@ -11,8 +11,10 @@ from src.heist_path.HeistEntrancePath import HeistEntrancePath
 from src.heist_path.HeistPathA import HeistPathA
 from src.heist_path.HeistPathB import HeistPathB
 from src.heist_path.HeistPathC import HeistPathC
+from src.heist_path.HeistPathMaa import HeistPathMaa
 from src.Labels import Labels
 from src.tasks.NTEOneTimeTask import NTEOneTimeTask
+from src.tasks.onetime.HeistPreparation import HeistPreparation
 from src.tasks.trigger.SkipDialogTask import SkipDialogTask
 from src.ui.icons import task_icon
 from src.utils import game_filters as gf
@@ -43,7 +45,8 @@ class CharacterSwitchState:
 
 # ruff: disable[E501]
 INST = html.join(
-    html.line("📍 步骤起点：站在可互动小吱的位置开始", "#FF5555", bold=True),
+    html.line("从大世界或小吱旁开始。Maa 方案三会切换到 03 号队伍并前往入口。", bold=True),
+    html.line("03 队伍请用 1 早雾、2 翳、3 薄荷、4 任意。"),
     html.line("⚙️ 镜头设置", "#FF5555", bold=True),
     html.line("┗━ 控制 ➔ 摄像机设置", "#FE821D", bold=True, indent=1),
     html.line("┣━ 移动镜头修正：禁用", "#FE821D", bold=True, indent=2),
@@ -128,6 +131,15 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
     CONF_RUNNER = "跑图角色"
     CONF_AVOIDER = "避战角色"
     CONF_AVOID_MTH = "避战方法"
+    CONF_SKIP_FULL_INCENTIVE = "激励金满 105 万时跳过"
+    CONF_EARLY_EXIT_ONE = "第一个撤离点提前撤离"
+    CONF_EARLY_EXIT_TWO = "第二个撤离点提前撤离"
+    PATH_MAA_SCHEME_3 = "Maa 方案三（03 号队伍）"
+    MAA_ROLE_KEYS = {
+        CONF_FIGHTER: ("4", "1"),
+        CONF_RUNNER: ("3",),
+        CONF_AVOIDER: ("2",),
+    }
     ROLE_FIGHTER = "fighter"
     ROLE_RUNNER = "runner"
     ROLE_AVOIDER = "avoider"
@@ -149,6 +161,7 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
         self.group_icon = task_icon("city_fun")
         self.instructions = (INST, EN_INST)
         self.paths = {
+            self.PATH_MAA_SCHEME_3: HeistPathMaa,
             "路径1(路线参考自B站UP: 早柚大魔王丶)": HeistPathA,
             "路径2(在路径1基础上优化了大厅到办公层的路线)": HeistPathB,
             "路径3(使用残虹避战，更加安全)": HeistPathC,
@@ -163,11 +176,17 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
                 self.CONF_RUNNER: ["3"],
                 self.CONF_AVOIDER: ["2"],
                 self.CONF_AVOID_MTH: self.AVOID_METHOD_DASH,
+                self.CONF_SKIP_FULL_INCENTIVE: True,
+                self.CONF_EARLY_EXIT_ONE: True,
+                self.CONF_EARLY_EXIT_TWO: True,
             }
         )
         self.config_description.update(
             {
-                self.CONF_PATH: "使用任何路径前请先阅读使用说明",
+                self.CONF_PATH: "Maa 方案三会套用游戏内 03 号队伍的固定站位。",
+                self.CONF_SKIP_FULL_INCENTIVE: "开跑前读取粉爪总行的本期大亨计划激励金，已拿满 105 万时跳过。",
+                self.CONF_EARLY_EXIT_ONE: "方案三检测到第一个撤离点可用时，立即撤离。",
+                self.CONF_EARLY_EXIT_TWO: "方案三检测到第二个撤离点可用时，立即撤离。",
                 self.CONF_FIGHTER: "选1~2个",
                 self.CONF_RUNNER: "选1个",
                 self.CONF_AVOIDER: "选0~1个",
@@ -180,6 +199,14 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
                 self.CONF_PATH: {
                     "type": "drop_down",
                     "options": path_names,
+                    "sub_configs": {
+                        name: (
+                            [self.CONF_EARLY_EXIT_ONE, self.CONF_EARLY_EXIT_TWO]
+                            if name == self.PATH_MAA_SCHEME_3
+                            else [self.CONF_FIGHTER, self.CONF_RUNNER, self.CONF_AVOIDER, self.CONF_AVOID_MTH]
+                        )
+                        for name in path_names
+                    },
                 },
                 self.CONF_AVOID_MTH: {
                     "type": "drop_down",
@@ -217,10 +244,13 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
 
     def _run_loop(self):
         self._check_setup()
-        self._start_quick_pick_loop()
         self.start_rounds()
         self.info_set("总方斯获取数", 0)
         self.info_set("总粉爪币获取数", 0)
+        if not self._prepare_heist():
+            self.finish_rounds(notify=False)
+            return True
+        self._start_quick_pick_loop()
 
         while self.has_remaining_rounds():
             self.ensure_main()
@@ -238,7 +268,47 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
 
         self.finish_rounds()
 
+    def _prepare_heist(self):
+        preparation = HeistPreparation(self)
+        using_maa = self._uses_maa_scheme()
+        if using_maa and not self.bring_to_front(after_sleep=0.2):
+            raise WaitFailedException("无法把《异环》切到前台执行 Maa 方案三。")
+        self.ensure_main(time_out=15)
+        if self.config.get(self.CONF_SKIP_FULL_INCENTIVE, True):
+            preparation.open_bank()
+            full = preparation.incentive_is_full()
+            self.ensure_main(time_out=12)
+            if full:
+                self.stop_rounds("本期大亨计划激励金已拿满，跳过粉爪大劫案")
+                self.info_set("当前阶段", "已跳过")
+                return False
+        if using_maa:
+            preparation.select_team_03()
+        return True
+
+    def _walk_from_bank(self, preparation):
+        if preparation.at_entrance():
+            return
+        self.info_set("当前阶段", "回正镜头并前往小吱")
+        HeistEntrancePath(self).run_from_bank()
+        if self.wait_until(preparation.at_entrance, time_out=3):
+            return
+        for key in ("s", "a", "d", "w"):
+            self.send_key(key, down_time=0.12, after_sleep=0.10)
+            if self.wait_until(preparation.at_entrance, time_out=0.65):
+                self.log_info("粉爪大劫案：微移后识别到小吱")
+                return
+        raise WaitFailedException("粉爪总行跑图结束后未找到小吱的交互提示。")
+
     def _ensure_heist_entrance(self):
+        if self._uses_maa_scheme():
+            preparation = HeistPreparation(self)
+            if not preparation.at_entrance():
+                preparation.open_bank()
+                preparation.teleport_to_bank()
+                self._walk_from_bank(preparation)
+            return True
+
         if self.wait_until(self.find_interac, time_out=10, raise_if_not_found=False):
             return True
 
@@ -526,7 +596,8 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
     # 离开粉爪副本
     def exit_heist(self):
         if (
-            not self.wait_until(
+            not self.has_extract_panel()
+            and not self.wait_until(
                 self.has_extract_panel,
                 pre_action=lambda: self.send_key("f", interval=1),
             )
@@ -682,7 +753,7 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
         `check_switched=True` 时会校验当前角色头像已切换到目标位置。
         返回当前发送的角色键位。
         """
-        keys = list(self.config.get(self.CONF_FIGHTER, []))
+        keys = self._role_keys(self.CONF_FIGHTER)
         dead_keys = set(self._dead_fighter_keys)
         keys = [item for item in keys if item not in dead_keys]
         return self._begin_character_switch(self.ROLE_FIGHTER, keys, check_switched)
@@ -692,7 +763,7 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
 
         `check_switched=True` 时会校验当前角色头像已切换到目标位置。
         """
-        keys = self.config.get(self.CONF_RUNNER, [])
+        keys = self._role_keys(self.CONF_RUNNER)
         return self._begin_character_switch(self.ROLE_RUNNER, keys, check_switched)
 
     def avoider_strategy_index(self):
@@ -701,10 +772,10 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
         `-1` 表示未配置避战角色，路径应走无避战角色的路线\n
         `0` 表示长按 shift, `1` 表示长按攻击, `2`表示点按G
         """
-        keys = self.config.get(self.CONF_AVOIDER, [])
+        keys = self._role_keys(self.CONF_AVOIDER)
         if not keys:
             return -1
-        method_name = self.config.get(self.CONF_AVOID_MTH)
+        method_name = self._avoid_method()
         if method_name not in self.avoid_methods:
             self.log_warning(f"unknown avoid method {method_name}, use {self.AVOID_METHOD_DASH}")
             return 0
@@ -715,7 +786,7 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
 
         `check_switched=True` 时会校验当前角色头像已切换到目标位置。
         """
-        keys = self.config.get(self.CONF_AVOIDER, [])
+        keys = self._role_keys(self.CONF_AVOIDER)
         if not keys:
             self.log_info("no avoider")
             return
@@ -726,7 +797,7 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
 
         长按 shift 会短暂按住 `w + lshift`；长按攻击会长按鼠标左键。
         """
-        method_name = self.config.get(self.CONF_AVOID_MTH)
+        method_name = self._avoid_method()
         if method_name == self.AVOID_METHOD_DASH:
             self.send_key_down("w")
             self.sleep(0.1)
@@ -803,7 +874,9 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
         """
         ret = self.wait_until(self.find_interac, time_out=time_out)
         if interact and direction is not None:
-            self.send_key_up(direction)
+            directions = (direction,) if isinstance(direction, str) else direction
+            for key in directions:
+                self.send_key_up(key)
             self.sleep(key_up_sleep)
         if not ret:
             if raise_timeout:
@@ -894,11 +967,11 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
         )
         return len(res) == 1
 
-    def try_open_exit(self, direction=None):
+    def try_open_exit(self, direction=None, *, keep_panel=False):
         """尝试打开当前出口并返回是否可撤离。
 
         会等待出口交互点、按 `f` 打开面板；如果出现撤离面板，说明该出口可用，
-        随后会按 `esc` 回到队伍界面。
+        即刻撤离时可保留面板，其余情况回到队伍界面。
         """
         if self.wait_until(self.find_interac):
             if direction is not None:
@@ -914,7 +987,7 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
                     self.has_extract_panel,
                     time_out=2,
                 )
-                if ret:
+                if ret and not keep_panel:
                     self.sleep(0.30)
                     self.ensure_in_team()
             return ret
@@ -943,9 +1016,22 @@ class AutoHeistTask(NTEOneTimeTask, BaseCombatTask):
             self.send_key(key, interval=interval)
             self.sleep(0.01)
 
+    def _uses_maa_scheme(self):
+        return self._get_path_cls() is HeistPathMaa
+
+    def _role_keys(self, config_key):
+        if self._uses_maa_scheme():
+            return list(self.MAA_ROLE_KEYS[config_key])
+        return list(self.config.get(config_key, []))
+
+    def _avoid_method(self):
+        if self._uses_maa_scheme():
+            return self.AVOID_METHOD_DASH
+        return self.config.get(self.CONF_AVOID_MTH)
+
     def _get_path_cls(self):
-        path_name = self.config.get(self.CONF_PATH)
-        return self.paths.get(path_name, next(iter(self.paths.values())))
+        path_name = self.config.get(self.CONF_PATH, self.PATH_MAA_SCHEME_3)
+        return self.paths.get(path_name, HeistPathMaa)
 
     def _check_setup(self):
         idx = self.avoider_strategy_index()

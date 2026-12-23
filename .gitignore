@@ -2,4 +2,10 @@ __pycache__/
 **/__pycache__/
 .venv
 __pycache__
-*.pyc
+*.pyc/configs/
+/user_data/
+/logs/
+/screenshots/
+/cache/
+/patch-backups/
+/dist/

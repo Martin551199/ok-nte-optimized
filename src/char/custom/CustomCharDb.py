@@ -633,19 +633,19 @@ class CustomCharDb:
             if preset is None:
                 return None
 
-            applied_char_ids = []
-            for slot in preset["slots"]:
-                char_id = slot["char_id"]
-                impl_id = slot["impl_id"]
-                if char_id and impl_id and char_id in self._data["characters"]:
-                    self._data["characters"][char_id]["impl_id"] = impl_id
-                    applied_char_ids.append(char_id)
-
-            if fixed:
-                for item in self._data["team_presets"]:
-                    item["is_fixed"] = item["id"] == preset_id
-            self._save_locked()
-            return applied_char_ids
+            # The slot owns its combo. Pinning a team never edits a character's default.
+            changed = False
+            for item in self._data["team_presets"]:
+                selected = fixed and item["id"] == preset_id
+                if item["is_fixed"] != selected:
+                    item["is_fixed"] = selected
+                    changed = True
+            if changed:
+                self._save_locked()
+            return [
+                slot["char_id"] for slot in preset["slots"]
+                if slot["char_id"] in self._data["characters"] and slot["impl_id"]
+            ]
 
     def clear_fixed_team_preset(self) -> bool:
         with self._lock:

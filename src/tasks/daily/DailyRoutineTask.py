@@ -16,6 +16,7 @@ from src.tasks.daily.DailyClaimTask import DailyClaimTask
 from src.tasks.daily.FountainTask import FountainTask
 from src.tasks.daily.FurnitureTask import FurnitureTask
 from src.tasks.daily.GiftTask import GiftTask
+from src.tasks.daily.PeriodGiftTask import PeriodGiftTask
 from src.tasks.daily.StoreTask import StoreTask
 from src.tasks.NTEOneTimeTask import NTEOneTimeTask
 from src.tasks.onetime.AnomalyHunter import AnomalyHunter
@@ -73,6 +74,7 @@ DAILY_ROUTINE_ENTRIES = (
     DailyRoutineEntry("furniture", FurnitureTask),
     DailyRoutineEntry("gift", GiftTask),
     DailyRoutineEntry("store_purchase", StoreTask),
+    DailyRoutineEntry("period_gift", PeriodGiftTask),
 )
 
 

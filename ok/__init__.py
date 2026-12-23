@@ -201,6 +201,7 @@ _OK_CONFIG_DEFAULTS = {
     'window_height': -1,
     'window_maximized': False,
     'navigation_expanded': True,
+    'navigation_width': 216,
     'use_overlay': False,
 }
 
@@ -415,7 +416,7 @@ class App(_OverlayConfigMixin):
             self.to_translate = set()
         else:
             self.to_translate = None
-            
+
         self.po_translation = None
         og.app = self
         og.executor = task_executor

@@ -3,7 +3,7 @@ from ok.ui.qt.Communicate import communicate
 from ok.ui.qt.kit import Button, Card, Label, Pill, SettingRow, Table, icon
 from ok.ui.qt.kit.theme import rgba, set_style_property, theme
 from ok.ui.qt.tasks.config_form import ConfigForm
-from ok.ui.qt.tasks.tasks_page import start_pending, start_task, stop_task
+from ok.ui.qt.tasks.tasks_page import start_pending, start_task
 from ok.ui.qt.widget.CustomTab import CustomTab
 from ok.ui.qt.widget.UpdateConfigWidgetItem import value_to_string
 from PySide6.QtCore import (
@@ -38,7 +38,6 @@ from PySide6.QtWidgets import (
 from src.tasks.daily.DailyRoutineTask import DailyRoutineTask, selection_is_complete
 from src.ui.foundation.widgets.page_tabs import PageTabStrip
 from src.ui.foundation.widgets.separator import Separator
-from src.ui.foundation.widgets.task_actions import add_task_actions
 
 
 def _task_is_active(task):
@@ -211,6 +210,7 @@ class _RoutineRow(QFrame):
 class DailyRoutineTab(CustomTab):
     """Daily selection, settings and run controls."""
 
+    batch_selection_changed = Signal()
     ACTION_BAR_HEIGHT = 72
     icon = "calendar"
 
@@ -337,15 +337,6 @@ class DailyRoutineTab(CustomTab):
         action_layout.addStretch(1)
         self.status_label = Label("", "secondary")
         action_layout.addWidget(self.status_label)
-        self.pause_button, self.stop_button, self.start_button = add_task_actions(
-            action_layout,
-            pause_text=self.tr("Pause"),
-            stop_text=self.tr("Stop"),
-            start_text=self.tr("Start"),
-        )
-        self.pause_button.clicked.connect(self._pause)
-        self.stop_button.clicked.connect(self._stop)
-        self.start_button.clicked.connect(self._start)
         self.vBoxLayout.addWidget(self.action_bar)
 
         self.timer = QTimer(self)
@@ -728,6 +719,13 @@ class DailyRoutineTab(CustomTab):
     def _can_start_item(self, child):
         return child is not None and not self._routine_is_active() and not _task_is_active(child)
 
+    def can_start_batch(self):
+        return self.task is not None and any(row.enabled_check.isChecked() for row in self.rows.values())
+
+    def start_batch(self):
+        if self.can_start_batch():
+            self._start()
+
     def _start_item(self):
         task_id = self.selected_task_id
         if task_id is None or self.task is None:
@@ -758,18 +756,6 @@ class DailyRoutineTab(CustomTab):
         if self._single_run is not None and self.task.single_task_request is self._single_run:
             self.task.single_task_request = None
         self._single_run = None
-
-    def _stop(self):
-        if self.task is not None:
-            if self._single_run is not None:
-                self._single_run.cancelled = True
-            stop_task(self.task)
-            self._refresh_state()
-
-    def _pause(self):
-        if self.task is not None:
-            self.task.pause()
-            self._refresh_state()
 
     def _refresh_state(self):
         task = self.task
@@ -813,13 +799,6 @@ class DailyRoutineTab(CustomTab):
         with QSignalBlocker(self.select_all_check):
             self.select_all_check.setChecked(complete)
         self.select_all_check.setText(self.tr("取消全选") if complete else self.tr("全选"))
-        self.start_button.setVisible(not active or paused)
-        self.start_button.setText(self.tr("Resume") if paused else self.tr("Start"))
-        self.start_button.setEnabled(
-            task is not None and (paused or any(item["enabled"] for item in items))
-        )
-        self.stop_button.setVisible(active)
-        self.pause_button.setVisible(running and not paused)
         if paused:
             state = self.tr("Paused")
         elif running:
@@ -829,6 +808,7 @@ class DailyRoutineTab(CustomTab):
         else:
             state = ""
         self.status_label.setText(state)
+        self.batch_selection_changed.emit()
 
     def _refresh_row_statuses(self, task):
         statuses = task.task_status if task is not None else {}

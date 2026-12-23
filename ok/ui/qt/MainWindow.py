@@ -2,9 +2,11 @@ import os
 import threading
 
 import pyappify
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QMenu, QSystemTrayIcon, QVBoxLayout
+from PySide6.QtWidgets import (
+    QApplication, QFrame, QHBoxLayout, QMenu, QScrollArea, QSizePolicy, QSystemTrayIcon, QVBoxLayout,
+)
 
 _pyappify_stop_lock = threading.Lock()
 
@@ -35,7 +37,8 @@ from ok.ui.qt.Communicate import communicate
 from ok.ui.qt.common.config import cfg as ui_config
 from ok.ui.qt.kit import AnimatedStackedWidget, ContentLayer, Dialog,KitWindow, NavigationView, Theme as KitTheme, set_toast_anchor, show_toast, \
     theme as kit_theme
-from ok.ui.qt.kit.navigation import NAV_INDICATOR_DURATION
+from ok.ui.qt.kit.navigation import EXPANDED_WIDTH, NAV_INDICATOR_DURATION
+from ok.ui.qt.kit.window import RESIZE_BORDER
 from ok.ui.qt.kit.theme import set_style_property
 from ok.ui.qt.shell.lazy_page import LazyPage
 from ok.ui.qt.shell.nav_icons import nav_icon
@@ -54,6 +57,7 @@ logger = Logger.get_logger(__name__)
 SECTION_RUN = "run"
 SECTION_GAME = "game"
 SECTION_DEVELOP = "develop"
+MIN_PAGE_WIDTH = 920
 
 
 def game_starting_or_started(auto_start_enabled=False, start_task_requested=False, start_controller=None,
@@ -114,9 +118,10 @@ class MainWindow(KitWindow):
         self.navigation.add_section(SECTION_DEVELOP, QCoreApplication.translate("MainWindow", "Develop"))
         self.navigation.current_changed.connect(lambda key: self.switch_to(self._pages[key]))
         self.navigation.compact_changed.connect(self._save_navigation_state)
+        self.navigation.expanded_width_changed.connect(self._save_navigation_width)
         self.stack = AnimatedStackedWidget(Qt.Orientation.Vertical)
         # The run bar is a toolbar fused to the title bar, so the executor state is always in view.
-        self.run_bar = RunBar(exit_event)
+        self.run_bar = RunBar(exit_event, current_page=self.current_page)
         set_style_property(self.title_bar, "fused", True)
 
         # Pages sit on a content layer; with Mica or Acrylic the material shows only
@@ -125,11 +130,23 @@ class MainWindow(KitWindow):
         layer_layout = QVBoxLayout(self.content_layer)
         layer_layout.setContentsMargins(0, 0, 0, 0)
         layer_layout.addWidget(self.stack)
+        self.content_layer.setMinimumWidth(MIN_PAGE_WIDTH)
+        self.content_layer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.content_scroll = QScrollArea()
+        self.content_scroll.setObjectName("pageHorizontalScroll")
+        self.content_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.content_scroll.setWidgetResizable(True)
+        self.content_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.content_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.content_scroll.horizontalScrollBar().setAccessibleName("页面横向滚动")
+        self.content_scroll.setWidget(self.content_layer)
+        kit_theme.install(self.content_scroll)
         pages = QHBoxLayout()
-        pages.setContentsMargins(0, 0, 0, 0)
+        # Keep the scrollbar above the native hit area for dragging the window edge.
+        pages.setContentsMargins(0, 0, 0, RESIZE_BORDER)
         pages.setSpacing(0)
         pages.addWidget(self.navigation)
-        pages.addWidget(self.content_layer, 1)
+        pages.addWidget(self.content_scroll, 1)
         body = QVBoxLayout(self.body)
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
@@ -301,6 +318,8 @@ class MainWindow(KitWindow):
         key = widget.objectName()
         self._pages[key] = widget
         self.stack.addWidget(widget)
+        if (batch_changed := getattr(widget, "batch_selection_changed", None)) is not None:
+            batch_changed.connect(self.run_bar.refresh)
         self.navigation.add_item(key, text, nav_icon(icon), section, bottom=bottom)
         return key
 
@@ -317,8 +336,11 @@ class MainWindow(KitWindow):
         defer_build = isinstance(widget, LazyPage) and not widget.is_built() and self.isVisible()
         if isinstance(widget, LazyPage) and not defer_build:
             widget.page()
+        if self.stack.currentWidget() is not widget:
+            self.content_scroll.horizontalScrollBar().setValue(0)
         self.stack.setCurrentWidget(widget)
         self.navigation.set_current(widget.objectName())
+        self.run_bar.refresh()
         if defer_build:
             # Building blocks the event loop, so let the selection highlight land first.
             QTimer.singleShot(NAV_INDICATOR_DURATION + 20, lambda: self._build_lazy_page(widget))
@@ -644,22 +666,22 @@ class MainWindow(KitWindow):
     # --- geometry -------------------------------------------------------------
 
     def set_window_size(self, width, height, min_width, min_height):
-        screen = self.screen().availableGeometry()
+        saved = self.ok_config['window_width'] > 0 and self.ok_config['window_height'] > 0
+        x, y = self.ok_config['window_x'], self.ok_config['window_y']
+        saved_screen = QApplication.screenAt(QPoint(x, y)) if saved else None
+        screen = (saved_screen or self.screen()).availableGeometry()
         width, height, min_width, min_height = fit_window_size(
             width, height, min_width, min_height, screen.width(), screen.height())
         self.setMinimumSize(QSize(min_width, min_height))
-        if (self.ok_config['window_width'] > 0 and self.ok_config['window_height'] > 0 and
-                self.ok_config['window_y'] > 0 and self.ok_config['window_x'] > 0):
-            x, y = self.ok_config['window_x'], self.ok_config['window_y']
+        if saved:
             saved_width, saved_height, _, _ = fit_window_size(
                 self.ok_config['window_width'], self.ok_config['window_height'], min_width, min_height,
                 screen.width(), screen.height())
+            x = max(screen.left(), min(x, screen.x() + screen.width() - saved_width))
+            y = max(screen.top(), min(y, screen.y() + screen.height() - saved_height))
+            self.setGeometry(x, y, saved_width, saved_height)
             if self.ok_config['window_maximized']:
                 self.setWindowState(Qt.WindowMaximized)
-            else:
-                x = max(screen.left(), min(x, screen.right() - saved_width))
-                y = max(screen.top(), min(y, screen.bottom() - saved_height))
-                self.setGeometry(x, y, saved_width, saved_height)
         else:
             x = screen.left() + (screen.width() - width) // 2
             y = screen.top() + (screen.height() - height) // 2
@@ -667,10 +689,14 @@ class MainWindow(KitWindow):
         self.apply_navigation_state()
 
     def apply_navigation_state(self):
+        self.navigation.set_expanded_width(self.ok_config.get('navigation_width', EXPANDED_WIDTH))
         self.navigation.set_compact(not self.ok_config.get('navigation_expanded', True), animate=False)
 
     def _save_navigation_state(self, compact):
         self.ok_config['navigation_expanded'] = not compact
+
+    def _save_navigation_width(self, width):
+        self.ok_config['navigation_width'] = width
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

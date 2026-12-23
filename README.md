@@ -1,129 +1,48 @@
-<div align="center">
-  <img src="icons/icon.png" alt="icon" width="160"><br>
-  <h1>ok-nte</h1>
-  <p>一款基于图像识别的《异环》自动化工具，支持后台运行，基于 <a href="https://github.com/ok-oldking/ok-script">ok-script</a> 框架开发。</p>
+# OK-NTE 本地增强版
 
-[English](README_en.md) | 简体中文
+**v1.6.3-martin.1** 基于 OK-NTE v1.6.3 China，适配 Windows 上的《异环》简体中文界面。
 
-  <p>
-    <img src="https://img.shields.io/badge/platform-Windows-blue" alt="平台">
-    <img src="https://img.shields.io/badge/python-3.12-skyblue" alt="Python版本">
-    <a href="https://github.com/BnanZ0/ok-nte/releases"><img src="https://img.shields.io/github/downloads/BnanZ0/ok-nte/total" alt="总下载量"></a>
-    <a href="https://github.com/BnanZ0/ok-nte/releases"><img src="https://img.shields.io/github/v/release/BnanZ0/ok-nte" alt="最新版本"></a>
-    <a href="https://discord.gg/vVyCatEBgA"><img alt="Discord" src="https://img.shields.io/discord/296598043787132928?color=5865f2&label=%20Discord"></a>
-  </p>
+## 来源与许可证
 
-  <p>
-    <a href="https://github.com/zzstar101/awesome-nte"><img src="https://raw.githubusercontent.com/zzstar101/awesome-nte/main/assets/badge-listed.svg" alt="已收录至 Awesome NTE"></a>
-  </p>
+- OK-NTE 由 BnanZ0 等贡献者维护。本版基于发布提交 `11d5de764bd38bf4cae20a8813f6e3748ae19015`，保留了 [上游 README](README.upstream.md) 和 [GPL-3.0 许可证](LICENSE)。[上游项目](https://github.com/BnanZ0/ok-nte) · [v1.6.3 发布基线](https://github.com/BnanZ0/ok-nte-update/tree/v1.6.3)
+- 框架由 ok-script 提供。[框架源码](https://github.com/ok-oldking/ok-script)
+- 店长特供和粉爪部分参考 MaaNTE。粉爪局内采用 MaaNTE v1.7.1 的方案三早雾分支，入口回正和微移参考 v1.6.0 调试版。相关部分保留 [AGPL-3.0 许可证](LICENSE-MaaNTE)，见 [来源说明](NOTICE.md)。[MaaNTE 上游](https://github.com/Maa-NTE/MaaNTE)
 
-  <p>
-    <a href="docs/zh-CN/getting-started/installation.md">📥 下载最新版</a> ·
-    <a href="docs/zh-CN/index.md">📖 使用文档</a> ·
-    <a href="docs/zh-CN/guides/quick-start.md">🚀 快速上手</a> ·
-    <a href="docs/zh-CN/guides/troubleshooting.md">🛠️ 常见问题与反馈</a>
-  </p>
+## 安装
 
-  <p>
-    <a href="https://github.com/BnanZ0/ok-nte">点亮小星星⭐</a> &nbsp;|&nbsp; <a href="./SPONSOR.md">赞助开发者☕</a>
-  </p>
-</div>
+1. 准备已能正常启动的 [OK-NTE v1.6.3](https://github.com/BnanZ0/ok-nte/releases/tag/v1.6.3)，退出主程序和启动器。
+2. 从 [Releases](../../releases) 下载 `ok-nte-v1.6.3-martin.1-windows-patch.zip`，解压后在该目录打开 PowerShell。
+3. 运行下面的命令，把示例路径换成自己的 OK-NTE 安装目录。
 
-<p align="center">
-  <img width="950" alt="ok-nte-gif-cn" src="./assets/gif/ok-nte-gif-cn.gif" />
-</p>
+```powershell
+.\install.ps1 -InstallRoot "D:\ok-nte"
+```
 
-## ok-nte 是什么
+Windows 补丁使用原版 v1.6.3 的运行环境。安装器会先备份要覆盖的程序文件，然后安装本版修改文件。安装后按原来的方式启动 OK-NTE。正式更新会重新部署程序工作目录，升级基线后应重新应用对应版本的补丁。
 
-ok-nte 是一款面向《异环》的 Windows 自动化工具，通过截图识别、OCR、系统音频反馈和普通键鼠输入与游戏交互；不读取游戏内存，也不修改游戏文件。
+## 修复与优化
 
-## ✨ 主要功能
-
-- **自动任务**：日常、周常、钓鱼、音游、异象和其他副本任务。
-- **自动战斗**：视觉识别战斗、角色中心、自定义出招表和特征管理。
-- **常驻触发**：声音驱动闪避反击、跳过对话和快速传送。
-- **独立辅助**：MIDI 自动弹琴等功能。
-- **后台运行**：支持 PC 游戏在后台运行时进行自动化操作。
-
-完整功能列表见[功能概览](docs/zh-CN/features/overview.md)。
-
-## ⚠️ 免责声明
-
-> [!CAUTION]
-> **本软件为开源、免费的外部工具，仅供学习和交流使用，旨在通过模拟操作简化《异环》的游戏玩法。**
->
-> - **工作原理**：程序仅通过识别现有用户界面与游戏进行交互，不修改任何游戏文件或代码。
-> - **使用目的**：旨在为用户提供便利，无意破坏游戏平衡或提供任何不公平优势。
-> - **法律责任**：使用本软件产生的所有问题及后果，均与本项目及开发者团队无关。开发者团队拥有对本项目的最终解释权。
-> - **商业行为**：若您遇到商家使用本软件进行代练并收费，此行为可能涉及设备与时间成本，与本软件本身无关。
-
-> [!WARNING]
-> **请注意：根据[《异环》公平游戏宣言](https://yh.wanmei.com/news/gamebroad/20260202/260701.html)：**
->
-> 严禁使用任何第三方工具破坏游戏公平性。我们将严厉打击使用外挂、加速器、作弊软件、宏脚本等非法工具的行为，这些行为包括但不限于自动挂机、技能加速、无敌模式、瞬移、修改游戏数据等操作。一经查实，我们将视违规严重程度及违规次数，采取包括但不限于扣除违规收益、冻结游戏账号、永久封禁游戏账号等措施。
->
-> **您应充分了解并自愿承担使用本工具可能带来的所有风险。**
-
-## 🚀 下载与安装
-
-推荐使用支持自动更新的安装包：
-
-- **[GitHub](https://github.com/BnanZ0/ok-nte/releases)**: 官方发布页，全球访问速度快。
-- **[Mirror酱](https://mirrorchyan.com/zh/projects?rid=ok-nte-zip&channel=stable)**: 国内镜像，下载可能需要购买其平台的 CD-KEY。
-- **[百度网盘](https://pan.baidu.com/s/102Mh1djq2B1T-cIJhct9Gg?pwd=okww)**: 免费下载。
-- **[夸克网盘](https://pan.quark.cn/s/24433f3febc1)**: 免费下载。
-
-详细安装步骤和源码运行方式见[安装指南](docs/zh-CN/getting-started/installation.md)。
-
-## 🖥️ 运行环境
-
-- 操作系统：Windows。
-- 游戏分辨率：1920x1080 或更高, 仅支持 16:9 比例。
-- 游戏语言：简体中文或 English。
-
-## 📚 使用文档
-
-| 你要做什么 | 推荐入口 |
+| 模块 | 本版改动 |
 | --- | --- |
-| 第一次使用 ok-nte | [安装](docs/zh-CN/getting-started/installation.md) → [使用前配置](docs/zh-CN/getting-started/configuration.md) → [快速上手](docs/zh-CN/guides/quick-start.md) |
-| 了解项目功能 | [功能概览](docs/zh-CN/features/overview.md) |
-| 更新卡住、识别或启动异常 | [常见问题与反馈](docs/zh-CN/guides/troubleshooting.md) |
-| 从源码运行或参与开发 | [开发文档](docs/zh-CN/development/running-from-source.md) |
-| 查看全部详细内容 | [中文文档站](https://ok-script.com/ok-nte/docs/) |
+| 任务列表 | 支持勾选、拖动排序、逐项配置和统一启动。列表可加入计划任务，执行时显示成功、失败和跳过。 |
+| 窗口与快捷键 | 支持调整窗口宽度、拖动侧栏、底部横向滚动。合并主操作栏的开始和停止控制，`Alt+F10` 开始，`Alt+F11` 停止。 |
+| 编队与出招表 | 支持按识别到的队员自动匹配预设，也可手动固定队伍。队伍站位可覆盖成员出招表，匹配不明确时使用角色默认出招表。 |
+| 店长特供 | 从都市闲趣定位一咖舍，在附近直接识别并核验维特海默塔。自动跑到柜台，默认挑战 1-1，处理入口、开始营业、奖励结算和重复运行。修复远区地图索引和传送误点问题。 |
+| 粉爪大劫案 | 新增「Maa 方案三（03 号队伍）」。自动按 L 启用 03 队，定位粉爪总行。落地后切薄荷并中键回正，再跑到小吱，必要时短步微调。方案三支持两个提前撤离开关。 |
+| 资源跳过 | 店长特供可在都市活力为 0 时跳过。粉爪可在激励金满 105 万时跳过。两个开关独立，均默认开启。 |
+| 环期赠礼 | 在 F4 活动页找到环期赠礼并领取标为「可领取」的签到奖励。 |
+| 识别稳定性 | 补充 720p 队伍 HUD 识别回退，修正店长特供收益星模板的加载路径。 |
 
-## 💬 社区与交流
+## 粉爪方案三配置
 
-- **QQ 群**: [一群](https://qm.qq.com/q/iUPCCWlSHC) · [二群](https://qm.qq.com/q/IoMBj66w0K) · [三群](https://qm.qq.com/q/om5Jel4Ll0)
-- **QQ 开发者群**: [点击加入](https://qm.qq.com/q/JIjQ4q8L6O)
-- **QQ 频道**: [点击加入](https://pd.qq.com/s/djmm6l44y)
-- **Discord**: [点击加入](https://discord.gg/vVyCatEBgA)
+游戏内 03 队的站位为 1 早雾、2 翳、3 薄荷、4 任意。镜头设置沿用 Maa 方案，关闭移动镜头修正，启用按锁定时镜头回正，并使用角色朝向优先。在已保存过其他路线的任务设置中，可将「路径」切换到「Maa 方案三（03 号队伍）」。任务列表使用自己的任务参数。
 
-## 🔗 使用[ok-script](https://github.com/ok-oldking/ok-script)开发的项目
+## 验证范围
 
-- 鸣潮 [https://github.com/ok-oldking/ok-wuthering-wave](https://github.com/ok-oldking/ok-wuthering-waves)
-- 明日方舟:终末地 [https://github.com/AliceJump/ok-end-field](https://github.com/AliceJump/ok-end-field)
-- 原神(停止维护, 但是后台过剧情可用) [https://github.com/ok-oldking/ok-genshin-impact](https://github.com/ok-oldking/ok-genshin-impact)
-- 少前2 [https://github.com/ok-oldking/ok-gf2](https://github.com/ok-oldking/ok-gf2)
-- 星铁 [https://github.com/Shasnow/ok-starrailassistant](https://github.com/Shasnow/ok-starrailassistant)
-- 星痕共鸣 [https://github.com/Sanheiii/ok-star-resonance](https://github.com/Sanheiii/ok-star-resonance)
-- 二重螺旋 [https://github.com/BnanZ0/ok-duet-night-abyss](https://github.com/BnanZ0/ok-duet-night-abyss)
-- 白荆回廊(停止更新) [https://github.com/ok-oldking/ok-baijing](https://github.com/ok-oldking/ok-baijing)
+- 店长特供实机从远区完成定位、传送、入店和选择 1-1，并验证了都市活力读数 `0/700`。
+- 粉爪实机读取 `1,050,000/1,050,000` 后跳过，并验证了游戏内 03 队上阵。
+- 粉爪从两种落地视角回正并找到小吱。使用单独的一轮验收配置跑完副本，从 LG2 第一个撤离点成功撤离。该轮收益记录为 0。第二个提前撤离分支做过流程测试。
 
-## ❤️ 赞助与致谢
+## 构建发布包
 
-### 贡献者
-
-<a href="https://github.com/BnanZ0/ok-nte/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=BnanZ0/ok-nte" />
-</a>
-
-### 赞助商 (Sponsors)
-
-- **EXE 签名**: Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
-
-### 致谢
-
-- [ok-oldking/OnnxOCR](https://github.com/ok-oldking/OnnxOCR)
-- [zhiyiYo/PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets)
-- [Toufool/AutoSplit](https://github.com/Toufool/AutoSplit)
-- [ImLaoBJie/ZZZSoundTrigger](https://github.com/ImLaoBJie/ZZZSoundTrigger)
+在仓库根目录运行 `python tools/build_patch.py`，补丁 ZIP 会生成在 `dist/`。发布文件清单见 [tools/patch-files.txt](tools/patch-files.txt)。

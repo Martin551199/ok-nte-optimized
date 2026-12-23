@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src.char.core.CharFactory import resolve_team_preset
 from src.char.custom.CustomCharManager import CustomCharManager
 from src.char.workshop.archive import default_archive_name
 from src.char.workshop.models import PackageSlot, TeamPackage
@@ -563,7 +564,6 @@ class TeamManagerTab(CustomTab):
         self.tr_fill_failed = self.tr("没有可填入的角色")
         self.tr_duplicate_character = self.tr("方案中不能重复选择角色")
         self.tr_preset_save_failed = self.tr("方案名称重复或内容无效")
-        self.tr_apply_success = self.tr("已更新 {} 位角色的出招表")
         self.tr_deleted_success = self.tr("已从列表移除")
         # ruff: disable[E501]
         self.tr_scan_tips = self.tr(
@@ -577,13 +577,12 @@ class TeamManagerTab(CustomTab):
         )
         self.tr_scan_tips = highlight_bracketed_text(self.tr_scan_tips, "#0078d7")
         self.tr_preset_tips = self.tr(
-            "<p>用于配置并保存常用的 4 人队伍阵容与出招表, 修改后立即生效。<br>"
-            "方案中的 1~4 号位仅用于 [{fixed_preset}] 功能; 已绑定特征的角色放在哪个号位都可以, 不影响识别。<br>"
-            "点击 [{apply_preset}] 可一键更新应用方案中各角色的出招表 (未选择出招表则保持原配置不变)。<br>"
-            "开启 [{fixed_preset}] 后自动战斗将直接采用此阵容, 无需等待特征识别 (未录入特征的角色亦可直接战斗)。<br>"
+            "<p>每套队伍独立保存出招表，下次进入战斗时生效。<br>"
+            "[自动匹配] 根据实际队员选取方案，按角色使用对应出招表。空白项沿用角色默认出招表。<br>"
+            "同一阵容有多套方案时优先匹配站位。仍有多套符合时，请手动固定。<br>"
+            "[{fixed_preset}] 按 1～4 号位使用选中方案。换队前请切回 [自动匹配]。<br>"
             "点击 [{fill_scan}] 可将上方特征扫描识别出的队伍角色快速填入当前方案。</p>",
         ).format(
-            apply_preset=self.tr("应用方案"),
             fixed_preset=self.tr("固定"),
             fill_scan=self.tr("填入扫描"),
         )
@@ -616,7 +615,9 @@ class TeamManagerTab(CustomTab):
         self.scan_info_btn.setToolTip(self.tr("提示"))
         self.scan_info_btn.clicked.connect(self.show_scan_flyout)
         header.addWidget(self.scan_info_btn)
-        header.addStretch(1)
+        self.match_status = Label("", "secondary", self.view, word_wrap=True)
+        self.match_status.setTextFormat(Qt.TextFormat.PlainText)
+        header.addWidget(self.match_status, 1)
 
         self.scan_btn = Button(
             self.tr_scan_btn, variant="primary", icon="refresh", parent=self.view
@@ -711,10 +712,12 @@ class TeamManagerTab(CustomTab):
         )
         self.fixed_action.setCheckable(True)
         self.fixed_action.triggered.connect(self.on_toggle_fixed_preset)
-        self.apply_action = QAction(
-            resource_icon("circle-check"), self.tr("应用方案"), self.preset_command_bar
+        self.auto_action = QAction(
+            resource_icon("circle-check"), self.tr("自动匹配"), self.preset_command_bar
         )
-        self.apply_action.triggered.connect(self.on_apply_preset)
+        self.auto_action.setCheckable(True)
+        self.auto_action.setToolTip(self.tr("解除固定，进战时按实际队员选择出招表"))
+        self.auto_action.triggered.connect(self.on_auto_match)
 
         self.switch_to_community_action = QAction(
             resource_icon("people-community"), self.tr("社区方案"), self.preset_command_bar
@@ -728,7 +731,7 @@ class TeamManagerTab(CustomTab):
         self.preset_command_bar.addAction(self.fill_from_scan_action)
         self.preset_command_bar.addAction(self.fixed_action)
         self.preset_command_bar.addSeparator()
-        self.preset_command_bar.addAction(self.apply_action)
+        self.preset_command_bar.addAction(self.auto_action)
         self.preset_command_bar.addSeparator()
         self.preset_command_bar.addAction(self.switch_to_community_action)
 
@@ -980,7 +983,6 @@ class TeamManagerTab(CustomTab):
         self.rename_preset_btn.setEnabled(enabled)
         self.delete_preset_btn.setEnabled(enabled)
         self.add_character_action.setEnabled(True)
-        self.apply_action.setEnabled(enabled)
         self.fixed_action.setEnabled(enabled)
         self.fill_from_scan_action.setEnabled(enabled)
         self.export_package_action.setEnabled(enabled)
@@ -1095,6 +1097,22 @@ class TeamManagerTab(CustomTab):
             self.fixed_action.setChecked(is_fixed)
         self._loading_preset = False
 
+        self._update_match_status()
+
+    def _update_match_status(self) -> None:
+        presets = self.manager.get_team_presets()
+        fixed = next((p for p in presets if p["is_fixed"]), None)
+        self.auto_action.setChecked(fixed is None)
+        if fixed:
+            status = f"固定 · {fixed['name']}"
+        elif self.last_scan_results:
+            ids = {r.index: r.character_id for r in self.last_scan_results}
+            _, result = resolve_team_preset(presets, [ids.get(i) for i in range(max(ids) + 1)])
+            status = f"上次扫描 · {result}"
+        else:
+            status = self.tr("自动匹配已开启，扫描队伍可预览当前方案")
+        self.match_status.setText(status)
+
     def on_preset_selected(self, current, _previous) -> None:
         self.current_preset_id = current.data(Qt.ItemDataRole.UserRole) if current else None
         self.render_current_preset()
@@ -1144,6 +1162,8 @@ class TeamManagerTab(CustomTab):
         if not self.manager.update_team_preset(self.current_preset_id, slots=self._current_slots()):
             show_bar(self.window(), self.tr("无法保存"), self.tr_duplicate_character, success=False)
             self.render_current_preset()
+        else:
+            self._update_match_status()
 
     def on_add_character(self) -> None:
         dialog = AddCharacterDialog(self.manager, self.window())
@@ -1200,28 +1220,22 @@ class TeamManagerTab(CustomTab):
 
         self._start_background_call(delete_preset, on_deleted, finish_before_exit=True)
 
-    def on_apply_preset(self) -> None:
-        if not self.current_preset_id:
-            return
-        applied = self.manager.apply_team_preset(self.current_preset_id)
-        if applied is None:
-            return
-        self.reload_preset_options()
-        show_bar(self.window(), self.tr("已应用"), self.tr_apply_success.format(len(applied)))
+    def on_auto_match(self) -> None:
+        self.manager.clear_fixed_team_preset()
+        self.reload_presets(self.current_preset_id)
 
     def on_toggle_fixed_preset(self) -> None:
         preset = self._current_preset()
         if preset is None:
             return
         if preset["is_fixed"]:
-            self.manager.clear_fixed_team_preset()
-            self.reload_presets(preset["id"])
+            self.on_auto_match()
             return
         applied = self.manager.apply_team_preset(preset["id"], fixed=True)
         if applied is None:
             return
         self.reload_presets(preset["id"], refresh_options=True)
-        show_bar(self.window(), self.tr("已应用"), self.tr_apply_success.format(len(applied)))
+        show_bar(self.window(), self.tr("已固定队伍"), preset["name"])
 
     def on_scan_clicked(self) -> None:
         task = self._get_task()
@@ -1251,6 +1265,7 @@ class TeamManagerTab(CustomTab):
         if self._disposed:
             return
         self.last_scan_results = list(results)
+        self._update_match_status()
         self.scan_btn.setEnabled(True)
         self.scan_btn.setText(self.tr_scan_btn)
         if error:

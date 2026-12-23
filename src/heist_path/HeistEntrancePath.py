@@ -45,3 +45,34 @@ class HeistEntrancePath(HeistPath):
         self.log_round_info("完成寻路！")
         self.sleep(0.30)
         return True
+
+    def run_from_bank(self):
+        """Maa's Scheme 3 entrance route from the Pink Paw Bank teleport."""
+        self.log_round_info("从粉爪总行传送点前往小吱")
+        self.sleep(0.50)
+        self.switch_to_runner(check_switched=True)
+        self.sleep(0.20)
+        # Match the original Maa entrance recovery: teleport preserves the camera.
+        self.task.operate_click(0.5, 0.5, key="middle", down_time=0.08, after_sleep=0.20)
+        steps = (
+            ("w", 9.22, 0.20),
+            ("d", 2.80, 0.20),
+            ("w", 1.60, 0.20),
+            ("d", 1.00, 0.20),
+            ("w", 0.10, 0.10),
+            ("w", 0.10, 0.10),
+            ("d", 0.10, 0.10),
+            ("d", 0.10, 0.10),
+            ("s", 0.38, 0.20),
+            ("a", 1.28, 0.20),
+            ("w", 0.72, 0.20),
+        )
+        interaction = self.task.executor.interaction
+        for key, duration, settle in steps:
+            self.task.executor.check_enabled()
+            interaction.send_key_down(key)
+            try:
+                self.task.sleep(duration)
+            finally:
+                interaction.send_key_up(key)
+            self.task.sleep(settle)

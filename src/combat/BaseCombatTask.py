@@ -14,7 +14,13 @@ from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src import text_white_color
 from src.char.BaseChar import BaseChar, Element
-from src.char.core.CharFactory import get_char_by_id, get_char_by_impl_id, get_char_by_pos
+from src.char.core.CharFactory import (
+    get_char_by_id,
+    get_char_by_impl_id,
+    get_char_by_pos,
+    identify_char_by_pos,
+    resolve_team_preset,
+)
 from src.char.core.CharRegistry import char_registry
 from src.char.custom.CustomCharManager import CustomCharManager
 from src.combat.CombatCheck import CombatCheck
@@ -28,6 +34,7 @@ from src.utils import image_utils as iu
 from src.utils.clock import TimePoint
 
 logger = Logger.get_logger(__name__)
+_UNSET_POLICY = object()
 cd_regex = re.compile(r"\d{1,2}\.\d")
 
 
@@ -109,6 +116,7 @@ class BaseCombatTask(CharElementUIMixin, CombatCheck):
         self.sleep_check_interval = 0.1
         self.sound_action_seq = 0
         self.chars: list[BaseChar] = []
+        self._team_policy_changes = {}
         self.mouse_pos = None  # 当前鼠标位置
         self._combat_session: CombatSession | None = None
 
@@ -895,6 +903,7 @@ class BaseCombatTask(CharElementUIMixin, CombatCheck):
         finally:
             SoundCombatContext().clear_task_if(self)
             self.combat_session = None
+            self._restore_team_policies()
 
     def _report_external_error(self, error):
         if not isinstance(error, Exception) or isinstance(
@@ -1060,12 +1069,75 @@ class BaseCombatTask(CharElementUIMixin, CombatCheck):
 
         return get_char_by_pos(self, box_scaled, index, safe_get(self.chars, index))
 
+    def _restore_team_policies(self):
+        # A workshop script can install per-team input hooks on this long-lived
+        # task. Only undo attributes still owned by that policy.
+        for key, (original, installed) in self._team_policy_changes.items():
+            if vars(self).get(key) is installed:
+                if original is _UNSET_POLICY:
+                    vars(self).pop(key, None)
+                else:
+                    setattr(self, key, original)
+        self._team_policy_changes.clear()
+
+    def _reset_team_planner(self):
+        if not any(char.impl_id.startswith("external:") for char in self.chars):
+            self.combat_planner.reset(self.chars)
+            return
+        before = vars(self).copy()
+        try:
+            self.combat_planner.reset(self.chars)
+        finally:
+            for key, value in vars(self).items():
+                original = before.get(key, _UNSET_POLICY)
+                if original is _UNSET_POLICY or (callable(value) and value is not original):
+                    self._team_policy_changes[key] = (original, value)
+
+    def _load_team_characters(self, count: int) -> list[BaseChar]:
+        manager = CustomCharManager()
+        presets = manager.get_team_presets()
+        fixed = next((preset for preset in presets if preset["is_fixed"]), None)
+        if fixed:
+            self.info_set("队伍方案", f"固定 · {fixed['name']}")
+            return [self._do_load_char(i, fixed["slots"]) for i in range(count)]
+
+        portraits = [
+            identify_char_by_pos(self, self.get_char_box(i).scale(1.1, 1.1), safe_get(self.chars, i))
+            for i in range(count)
+        ]
+        preset, status = resolve_team_preset(presets, [char_id for char_id, _ in portraits])
+        overrides = {}
+        if preset:
+            overrides = {
+                slot["char_id"]: slot["impl_id"] for slot in preset["slots"] if slot["impl_id"]
+            }
+            if any(
+                not char_registry.get(impl) and not manager.is_custom_combo_exist(impl)
+                for impl in overrides.values()
+            ):
+                # An incomplete workshop route may wait indefinitely for a missing teammate.
+                status = f"{preset['name']} 缺少出招表，使用角色默认出招表"
+                overrides.clear()
+        self.info_set("队伍方案", status)
+        self.log_info(status)
+        characters = []
+        for index, (char_id, confidence) in enumerate(portraits):
+            if char_id:
+                char = get_char_by_id(
+                    self, index, char_id, confidence=confidence, impl_id=overrides.get(char_id)
+                )
+            else:
+                char = BaseChar(self, index, char_id="unknown", confidence=0)
+            characters.append(char)
+        return characters
+
     def load_chars(self) -> bool:
         """加载队伍中的角色信息。"""
         try:
             return self._load_chars()
         except Exception as error:
             # CombatCheck handles detection failures, so diagnose before it catches them.
+            self._restore_team_policies()
             self._report_external_error(error)
             raise
         finally:
@@ -1088,16 +1160,12 @@ class BaseCombatTask(CharElementUIMixin, CombatCheck):
             count = 4
         self.log_info(f"load_chars count {count} current_index {current_index}")
 
+        self._restore_team_policies()
         self.clear_element_reactions()
-        fixed_team = CustomCharManager().get_fixed_team()
-        fixed_slots = fixed_team.get("slots", []) if fixed_team.get("enabled", False) else []
-        new_chars = []
-        indices_to_detect = []
-        for i in range(count):
-            char = self._do_load_char(i, fixed_slots)
-            new_chars.append(char)
-            if char.element is Element.DEFAULT:
-                indices_to_detect.append(i)
+        new_chars = self._load_team_characters(count)
+        indices_to_detect = [
+            i for i, char in enumerate(new_chars) if char.element is Element.DEFAULT
+        ]
 
         if indices_to_detect:
             detected_elements = self.load_chars_element(indices_to_detect)
@@ -1106,7 +1174,7 @@ class BaseCombatTask(CharElementUIMixin, CombatCheck):
 
         elements = [char.element for char in new_chars]
         self.chars = new_chars
-        self.combat_planner.reset(self.chars)
+        self._reset_team_planner()
         self.info_set("chars element", elements)
         self.info_set("chars", [])
         for char in self.chars:

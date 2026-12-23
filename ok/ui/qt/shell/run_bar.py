@@ -1,10 +1,4 @@
-"""The run bar under the main window's title bar.
-
-Left: the game connection pill, which opens :class:`ConnectionPopover`.
-Right: what the executor is doing and the one executor button, bound to the
-Start/Stop hotkey (F11 by default). Running a single task happens from the
-task pages; this bar never starts a specific task.
-"""
+"""Unified batch controls and global hotkeys under the title bar."""
 
 import time
 from ctypes import byref, windll, wintypes
@@ -26,6 +20,13 @@ from ok.util.logger import Logger
 logger = Logger.get_logger(__name__)
 
 HOTKEY_ID = 999
+START_HOTKEY_ID = 1000
+STOP_HOTKEY_ID = 1001
+WM_HOTKEY = 0x0312
+MOD_ALT = 0x0001
+MOD_NOREPEAT = 0x4000
+START_SHORTCUT = "Alt+F10"
+STOP_SHORTCUT = "Alt+F11"
 HOTKEY_KEYS = {'F9': 0x78, 'F10': 0x79, 'F11': 0x7A, 'F12': 0x7B}
 
 
@@ -55,7 +56,7 @@ def game_display_name(config) -> str:
 class RunState:
     """What the right side of the run bar shows."""
 
-    button: str  # "start", "pause", "cancel" or "disabled"
+    button: str  # start, resume, stop, pause, cancel or disabled
     button_text: str = ""
     message: str = ""
     tone: str = "neutral"  # tone of the message text
@@ -65,36 +66,41 @@ class RunState:
 
 
 def compute_run_state(executor, device_manager, starting: bool = False, game_name: str = "Game",
-                      app_name: str = "") -> RunState:
-    """The run bar state; the button text names what it acts on.
-
-    Stopped with the game closed, Start launches the game, so it reads
-    "Start <game>". Otherwise the button starts or pauses the app.
-    """
-
+                      app_name: str = "", batch_name: str = "", batch_ready: bool = True) -> RunState:
+    """Use the same main action for the displayed batch and the active executor."""
     start_app = _t("RunBar", "Start {name}").format(name=app_name).strip()
     pause_app = _t("RunBar", "Pause {name}").format(name=app_name).strip()
-    owner = getattr(executor, 'exclusive_owner', None)
+    owner = getattr(executor, "exclusive_owner", None)
     if owner is not None:
         return RunState("disabled", start_app,
                         _t("MainWindow", "{owner} is controlling the app. Other tasks are stopped.")
                         .format(owner=owner), "warning")
     if starting:
-        return RunState("cancel", _t("RunBar", "Cancel"), _t("RunBar", "Launching {name}").format(name=game_name),
-                        starting=True)
+        return RunState("cancel", _t("RunBar", "Cancel"),
+                        _t("RunBar", "Launching {name}").format(name=game_name), starting=True)
+
+    task = executor.current_task
+    if task is not None and task in executor.onetime_tasks and task.enabled:
+        queued = len([t for t in executor.onetime_task_queue if t is not task and t.enabled])
+        if executor.paused or task.paused:
+            return RunState("resume", _t("TaskCard", "Resume"), task=task, queued=queued)
+        message = "" if executor.can_capture() else _t("StartCard", "Paused: PC Game Window Must Be in Front!")
+        return RunState("stop", _t("TaskCard", "Stop"), message, "danger" if message else "neutral",
+                        task=task, queued=queued)
+
+    if batch_name:
+        text = _t("RunBar", "Start {name}").format(name=batch_name)
+        if not batch_ready:
+            return RunState("disabled", text, "请先勾选要运行的任务")
+        return RunState("start", text)
+
     if executor.paused:
         device = device_manager.get_preferred_device() if device_manager else None
-        if device is not None and not device.get('connected'):
+        if device is not None and not device.get("connected"):
             return RunState("start", _t("RunBar", "Start {name}").format(name=game_name))
         return RunState("start", start_app)
     if not executor.connected():
         return RunState("pause", pause_app, _t("StartCard", "Game Window Disconnected"), "danger")
-    task = executor.current_task
-    if task is not None and task in executor.onetime_tasks and task.enabled:
-        if not executor.can_capture():
-            return RunState("pause", pause_app, _t("StartCard", "Paused: PC Game Window Must Be in Front!"), "danger")
-        queued = len([t for t in executor.onetime_task_queue if t is not task and t.enabled])
-        return RunState("pause", pause_app, task=task, queued=queued)
     if executor.active_trigger_task_count():
         if not executor.can_capture():
             return RunState("pause", pause_app, _t("StartCard", "Paused: PC Game Window Must Be in Front!"), "danger")
@@ -177,14 +183,17 @@ class RunBar(QFrame):
 
     HEIGHT = 52
     toggle_requested = Signal()
+    start_requested = Signal()
+    stop_requested = Signal()
 
-    def __init__(self, exit_event, parent=None):
+    def __init__(self, exit_event, parent=None, *, current_page=None):
         super().__init__(parent)
         from ok import og
         self.setFixedHeight(self.HEIGHT)
         self._starting = False
         self._launch_deadline = 0.0
         self._state = None
+        self._current_page = current_page
 
         self.connection_pill = ConnectionPill(self)
         self.popover = ConnectionPopover(self)
@@ -195,21 +204,20 @@ class RunBar(QFrame):
         self.ring = ProgressRing(18)
         self.task_label = Label("", "strong")
         self.elapsed_label = Label("", "mono")
-        self.cancel_task_button = Button(icon="x", variant="subtle", size="small")
-        self.cancel_task_button.setToolTip(_t("RunBar", "Cancel this task"))
-        self.cancel_task_button.clicked.connect(self._cancel_task)
         self.queue_pill = Pill("", "neutral")
         self.message_label = Label("", "secondary")
         self.executor_button = Button("", "power", "tonal")
         self.executor_button.clicked.connect(self.toggle_executor)
-        self.toggle_requested.connect(self.toggle_executor)
+        self.toggle_requested.connect(self.toggle_pause)
+        self.start_requested.connect(self.start_execution)
+        self.stop_requested.connect(self.stop_execution)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 0, 12, 0)
         layout.setSpacing(12)
         layout.addWidget(self.connection_pill)
         layout.addStretch(1)
-        for widget in (self.ring, self.task_label, self.elapsed_label, self.cancel_task_button, self.queue_pill,
+        for widget in (self.ring, self.task_label, self.elapsed_label, self.queue_pill,
                        self.message_label):
             layout.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(self.executor_button)
@@ -229,21 +237,28 @@ class RunBar(QFrame):
 
         self.basic_options = og.executor.basic_options
         self.current_hotkey = "UNINIT"
+        self._actions_registered = False
         self.handler = Handler(exit_event, "RunBarHotkey")
         self.handler.post(self._check_hotkey, 0.1)
         self.refresh()
 
     # --- state ----------------------------------------------------------------
 
-    def hotkey(self) -> str:
-        hotkey = self.basic_options.get('Start/Stop')
-        return hotkey if hotkey and hotkey != 'None' else ""
+    def _batch_page(self):
+        page = self._current_page() if self._current_page is not None else None
+        return page if callable(getattr(page, "start_batch", None)) else None
 
     def _compute_state(self) -> RunState:
         from ok import og
         config = og.config or {}
-        return compute_run_state(og.executor, og.device_manager, self._starting, game_display_name(config),
-                                 config.get('gui_title') or "")
+        controller = getattr(og.app, "start_controller", None)
+        starting = self._starting or getattr(controller, "starting", False) is True
+        batch = self._batch_page()
+        return compute_run_state(
+            og.executor, og.device_manager, starting, game_display_name(config),
+            config.get("gui_title") or "", batch.name if batch is not None else "",
+            batch.can_start_batch() if batch is not None else True,
+        )
 
     def refresh(self) -> None:
         from ok import og
@@ -255,7 +270,6 @@ class RunBar(QFrame):
         self.ring.setVisible(state.starting)
         self.task_label.setVisible(running_task)
         self.elapsed_label.setVisible(running_task or state.starting)
-        self.cancel_task_button.setVisible(running_task)
         self.queue_pill.setVisible(running_task and state.queued > 0)
         self.message_label.setVisible(bool(state.message))
         self.message_label.setText(state.message)
@@ -273,21 +287,15 @@ class RunBar(QFrame):
         button = self.executor_button
         button.setEnabled(state.button != "disabled")
         button.setText(state.button_text)
-        if state.button == "start":
-            button.set_icon("power")
-            button.set_variant("primary")
-        elif state.button == "disabled":
-            button.set_icon("power")
-            button.set_variant("tonal")
-        elif state.button == "pause":
-            button.set_icon("pause")
-            button.set_variant("secondary")
+        if state.button in ("start", "resume", "disabled"):
+            button.set_icon("play")
+            button.set_variant("tonal" if state.button == "disabled" else "primary")
+            button.set_hint(START_SHORTCUT)
         else:
-            button.set_icon("x")
-            button.set_variant("secondary")
-        button.set_hint(self.hotkey() if state.button != "cancel" else "")
-        button.setToolTip(_t("RunBar", "Launches the game if needed, then runs triggers and queued tasks")
-                          if state.button == "start" else "")
+            button.set_icon("x" if state.button == "cancel" else "stop")
+            button.set_variant("secondary" if state.button == "cancel" else "danger")
+            button.set_hint(STOP_SHORTCUT)
+        button.setToolTip(f"{START_SHORTCUT} 开始或继续 · {STOP_SHORTCUT} 停止")
 
     def _on_event(self, *_args) -> None:
         self.refresh()
@@ -316,20 +324,48 @@ class RunBar(QFrame):
             self.toggle_popover()
 
     def toggle_executor(self) -> None:
-        from ok import og
-        state = self._state or self._compute_state()
-        if state.button == "disabled":
-            return
-        if state.button == "cancel":
-            og.app.start_controller.cancel_start()
-        elif state.button == "pause":
-            og.executor.pause()
+        state = self._compute_state()
+        if state.button in ("stop", "cancel", "pause"):
+            self.stop_execution()
         else:
-            og.app.start_controller.start()
+            self.start_execution()
 
-    def _cancel_task(self) -> None:
+    def start_execution(self) -> None:
         from ok import og
-        og.executor.stop_current_task()
+
+        state = self._compute_state()
+        if state.button == "resume":
+            state.task.unpause()
+        elif state.button == "start":
+            if batch := self._batch_page():
+                batch.start_batch()
+            else:
+                og.app.start_controller.start()
+        self.refresh()
+
+    def stop_execution(self) -> None:
+        from ok import og
+
+        if og.executor.exclusive_owner is not None:
+            return
+        controller = og.app.start_controller
+        if controller.starting or self._starting:
+            controller.cancel_start()
+        og.executor.stop_automation()
+        self.refresh()
+
+    def toggle_pause(self) -> None:
+        from ok import og
+
+        state = self._compute_state()
+        if state.button in ("disabled", "cancel"):
+            return
+        if state.button == "resume":
+            state.task.unpause()
+        elif og.executor.paused:
+            og.app.start_controller.start()
+        else:
+            og.executor.pause()
         self.refresh()
 
     # --- global hotkey (runs on the handler thread) ----------------------------
@@ -341,27 +377,38 @@ class RunBar(QFrame):
         self.handler.join(1)
 
     def _release_hotkey(self) -> None:
-        # The hotkey belongs to the thread that registered it, so release it there.
-        windll.user32.UnregisterHotKey(None, HOTKEY_ID)
+        # RegisterHotKey belongs to the handler thread, including its release.
+        for hotkey_id in (HOTKEY_ID, START_HOTKEY_ID, STOP_HOTKEY_ID):
+            windll.user32.UnregisterHotKey(None, hotkey_id)
         self.handler.stop()
 
     def _check_hotkey(self) -> None:
-        new_hotkey = self.basic_options.get('Start/Stop')
+        if not self._actions_registered:
+            self._actions_registered = True
+            for hotkey_id, key, display in (
+                (START_HOTKEY_ID, "F10", START_SHORTCUT), (STOP_HOTKEY_ID, "F11", STOP_SHORTCUT)
+            ):
+                if not windll.user32.RegisterHotKey(None, hotkey_id, MOD_ALT | MOD_NOREPEAT, HOTKEY_KEYS[key]):
+                    logger.error(f"Failed to register hotkey {display}")
+        new_hotkey = self.basic_options.get("Start/Stop")
         if new_hotkey != self.current_hotkey:
             self._rebind_hotkey(new_hotkey)
             self.current_hotkey = new_hotkey
         msg = wintypes.MSG()
-        if windll.user32.PeekMessageW(byref(msg), None, 0, 0, 1):
-            if msg.message == 0x0312 and msg.wParam == HOTKEY_ID:  # WM_HOTKEY
-                logger.debug(f'hotkey pressed {msg}')
-                self.toggle_requested.emit()
+        actions = {
+            HOTKEY_ID: self.toggle_requested,
+            START_HOTKEY_ID: self.start_requested,
+            STOP_HOTKEY_ID: self.stop_requested,
+        }
+        # Drain only hotkey messages. Dispatch to the Qt GUI thread.
+        while windll.user32.PeekMessageW(byref(msg), None, WM_HOTKEY, WM_HOTKEY, 1):
+            if action := actions.get(msg.wParam):
+                action.emit()
         self.handler.post(self._check_hotkey, 0.1)
 
     @staticmethod
     def _rebind_hotkey(hotkey) -> None:
         windll.user32.UnregisterHotKey(None, HOTKEY_ID)
-        if hotkey and hotkey != 'None' and hotkey in HOTKEY_KEYS:
-            if not windll.user32.RegisterHotKey(None, HOTKEY_ID, 0, HOTKEY_KEYS[hotkey]):
-                logger.error(f"Failed to register hotkey {hotkey}")
-        else:
-            logger.debug(f"Hotkey disabled or invalid: {hotkey}")
+        if hotkey in HOTKEY_KEYS:
+            if not windll.user32.RegisterHotKey(None, HOTKEY_ID, MOD_NOREPEAT, HOTKEY_KEYS[hotkey]):
+                logger.error(f"Failed to register pause hotkey {hotkey}")

@@ -1,0 +1,17 @@
+{
+  "file_name": "nte_task_list",
+  "script_name": "任务列表",
+  "version": "1.0.0",
+  "tasks": [
+    [
+      "task_list",
+      "TaskListTask"
+    ]
+  ],
+  "custom_tabs": [
+    [
+      "task_list_tab",
+      "TaskListTab"
+    ]
+  ]
+}

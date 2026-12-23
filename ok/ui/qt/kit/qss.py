@@ -19,6 +19,9 @@ QWidget#kitSidebar {{
     border-right: 1px solid {frame_separator};
 }}
 
+QFrame#navigationResizeGrip {{ background: transparent; border: 0; }}
+QFrame#navigationResizeGrip:hover, QFrame#navigationResizeGrip:focus {{ background: {accent_soft}; }}
+
 QLabel {{ background: transparent; }}
 QLabel[role="display"] {{ font-size: 24px; font-weight: 700; }}
 QLabel[role="title"] {{ font-size: 20px; font-weight: 700; }}
