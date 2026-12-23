@@ -1,0 +1,2091 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: 1.0\n"
+"Report-Msgid-Bugs-To: you@example.com\n"
+"Last-Translator: you@example.com\n"
+"Language-Team: English\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Arc Key"
+msgstr "弓箭按鍵"
+
+msgid "Check Monthly Card"
+msgstr "檢查月卡"
+
+msgid "Check for monthly card to avoid interruption of tasks"
+msgstr "檢查月卡以避免任務中斷"
+
+msgid "Game Hotkey Config"
+msgstr "遊戲熱鍵設定"
+
+msgid "In Game Hotkey for Skills"
+msgstr "遊戲內技能熱鍵"
+
+msgid "Monthly Card Config"
+msgstr "月卡設定"
+
+msgid "Monthly Card Time"
+msgstr "月卡時間"
+
+msgid "Skill Key"
+msgstr "技能按鍵"
+
+msgid "Turn on to avoid interruption by monthly card when executing tasks"
+msgstr "執行任務時開啟以避免月卡中斷"
+
+msgid "Ultimate Key"
+msgstr "極軌技快速鍵"
+
+msgid "Your computer's local time when the monthly card will popup, hour in (1-24)"
+msgstr "月卡彈出時的電腦本地時間，小時 (1-24)"
+
+msgid "内置代码"
+msgstr "內建代碼"
+
+msgid "{combo}: {} 删除成功"
+msgstr "{combo}: {} 刪除成功"
+
+msgid "{combo}: {} 绑定成功"
+msgstr "{combo}: {} 綁定成功"
+
+msgid "{combo}语法错误"
+msgstr "{combo}語法錯誤"
+
+msgid "{} 号位"
+msgstr "{} 號位"
+
+msgid "任务跳过对话"
+msgstr "任務跳過對話"
+
+msgid "保存成功"
+msgstr "儲存成功"
+
+msgid "停用"
+msgstr "停用"
+
+msgid "出招表"
+msgstr "出招表"
+
+msgid "初次使用请先至 [{team_mgmt}] 进行设置"
+msgstr "初次使用請先至 [{team_mgmt}] 進行設置"
+
+msgid "删除"
+msgstr "刪除"
+
+msgid "删除成功"
+msgstr "刪除成功"
+
+msgid "删除角色"
+msgstr "刪除角色"
+
+msgid "刷新列表"
+msgstr "重新整理列表"
+
+msgid "匹配成功: {}"
+msgstr "比對成功: {}"
+
+msgid "置信度: {:.2f}"
+msgstr "信心度: {:.2f}"
+
+msgid "特征已加入"
+msgstr "特徵已加入"
+
+msgid "加入特征"
+msgstr "加入特徵"
+
+msgid "匹配文字"
+msgstr "比對文字"
+
+msgid "适用于大世界、轨外之境、999夜等各类场景与副本"
+msgstr "適用於大世界、軌外之境、999夜等各類場景與副本"
+
+msgid "可用指令"
+msgstr "可用指令"
+
+msgid "启用"
+msgstr "啟用"
+
+msgid "固定队伍"
+msgstr "固定隊伍"
+
+msgid "地图中自动点击传送"
+msgstr "地圖中自動點擊傳送"
+
+msgid "填入扫描"
+msgstr "填入掃描"
+
+msgid "完成每日活跃度"
+msgstr "完成每日活躍度"
+
+msgid "导入失败"
+msgstr "導入失敗"
+
+msgid "导入成功"
+msgstr "導入成功"
+
+msgid "导入数据"
+msgstr "導入數據"
+
+msgid "导出数据"
+msgstr "匯出數據"
+
+msgid "已导入 {} 个文件"
+msgstr "已導入 {} 個檔案"
+
+msgid "已成功删除角色: {} 以及关联的特征图"
+msgstr "已成功刪除角色: {} 以及關聯的特徵圖"
+
+msgid "已解除 {} 的{combo}绑定"
+msgstr "已解除 {} 的{combo}綁定"
+
+msgid "应用更改"
+msgstr "套用更改"
+
+msgid "循环次数"
+msgstr "循環次數"
+
+msgid "快速传送"
+msgstr "快速傳送"
+
+msgid "扫描中..."
+msgstr "掃描中..."
+
+msgid "扫描队伍"
+msgstr "掃描隊伍"
+
+msgid "控条模式"
+msgstr "控條模式"
+
+msgid "搜索角色"
+msgstr "搜尋角色"
+
+msgid "无画面"
+msgstr "無畫面"
+
+msgid "日常任务"
+msgstr "日常任務"
+
+msgid "未启用"
+msgstr "未啟用"
+
+msgid "未能识别该特征"
+msgstr "未能識別該特徵"
+
+msgid "未获取到特征"
+msgstr "未獲取到特徵"
+
+msgid "关联特征"
+msgstr "關聯特徵"
+
+msgid "此为 Python 脚本, 不可在此修改.\n请在对应的源文件中直接修改代码."
+msgstr "此為 Python 腳本, 不可在此修改.\n請在對應的源檔案中直接修改程式碼."
+
+msgid "没有找到匹配的指令。"
+msgstr "沒有找到匹配的指令。"
+
+msgid "点击时将短暂控制物理鼠标"
+msgstr "點擊時將短暫控制物理滑鼠"
+
+msgid "点按"
+msgstr "點按"
+
+msgid "点按时长倍率"
+msgstr "點按時長倍率"
+
+msgid "点按模式专用。用于微调每次按键的持续时间"
+msgstr "點按模式專用。用於微調每次按鍵的持續時間"
+
+msgid "自动完成一轮或多轮钓鱼"
+msgstr "自動完成一輪或多輪釣魚"
+
+msgid "自动战斗"
+msgstr "自動戰鬥"
+
+msgid "自动消息"
+msgstr "自動消息"
+
+msgid "自动目标"
+msgstr "自動目標"
+
+msgid "自动钓鱼"
+msgstr "自動釣魚"
+
+msgid "角色中心"
+msgstr "角色中心"
+
+msgid "角色名称无效或已存在"
+msgstr "角色名稱無效或已存在"
+
+msgid "角色已重命名为: {}"
+msgstr "角色已重新命名為: {}"
+
+msgid "角色管理"
+msgstr "角色管理"
+
+msgid "解除绑定"
+msgstr "解除綁定"
+
+msgid "请在左侧选择一个角色以管理特征和{combo}"
+msgstr "請在左側選擇一個角色以管理特徵和{combo}"
+
+msgid "跳过剧情"
+msgstr "跳過劇情"
+
+msgid "运行一次测试"
+msgstr "運行一次測試"
+
+msgid "下拉选择, 或直接输入名称以创建新{combo}"
+msgstr "下拉選擇, 或直接輸入名稱以創建新{combo}"
+
+msgid "重命名失败"
+msgstr "重新命名失敗"
+
+msgid "长按"
+msgstr "長按"
+
+msgid ""
+"长按：平滑流畅, 易过冲\n"
+"点按: 安全较慢, 防过冲"
+msgstr ""
+"長按：平滑流暢, 易過衝\n"
+"點按: 安全較慢, 防過衝"
+
+msgid "队伍不存在"
+msgstr "隊伍不存在"
+
+msgid "队伍人数少于2人"
+msgstr "隊伍人數少於2人"
+
+msgid "队伍管理"
+msgstr "隊伍管理"
+
+msgid "关闭时仅在中键选中敌人且画面识别到关键特征时开启战斗"
+msgstr "關閉時僅在中鍵選中敵人且畫面識別到關鍵特徵時開啟戰鬥"
+
+msgid ""
+"开启后优先通过 ESC 键关闭成功界面，避免后台抢占鼠标。\n"
+"若游戏运行不流畅，可能因按键响应延迟导致误退出钓鱼场景"
+msgstr ""
+"開啟後優先通過 ESC 鍵關閉成功界面，避免後台搶佔滑鼠。\n"
+"若遊戲運行不流暢，可能因按鍵響應延遲導致誤退出釣魚場景"
+
+msgid "Counter Attack Threshold"
+msgstr "反擊觸發閾值"
+
+msgid "Counter attack sound recognition threshold (0.0-1.0, lower is more sensitive)"
+msgstr "反擊聲音識別閾值（0.0-1.0，越低越靈敏）"
+
+msgid "Dodge Threshold"
+msgstr "閃避觸發閾值"
+
+msgid "Dodge sound recognition threshold (0.0-1.0, lower is more sensitive)"
+msgstr "閃避聲音識別閾值（0.0-1.0，越低越靈敏）"
+
+msgid "Enable Sound Trigger"
+msgstr "啟用聲音觸發"
+
+msgid "Enable sound recognition for automatic dodge and counter attacks"
+msgstr "啟用聲音識別以實現自動閃避和反擊"
+
+msgid "Sound Trigger Config"
+msgstr "聲音觸發配置"
+
+msgid "Sound-based dodge and counter trigger settings"
+msgstr "基於聲音的閃避和反擊觸發設置"
+
+msgid "Dodge All Attacks"
+msgstr "閃避所有攻擊"
+
+msgid "Dodge all attacks without performing counter attacks"
+msgstr "閃避所有攻擊，不執行反擊"
+
+msgid "任务完成后自动切换至下一个项目"
+msgstr "任務完成後自動切換至下一個項目"
+
+msgid "任务类型"
+msgstr "任務類型"
+
+msgid "具体奖励目标"
+msgstr "具體獎勵目標"
+
+msgid "异能升级材料"
+msgstr "異能升級材料"
+
+msgid "异能材料序号"
+msgstr "異能材料序號"
+
+msgid "异象界域"
+msgstr "異象界域"
+
+msgid "弧盘材料序号"
+msgstr "弧盤材料序號"
+
+msgid "弧盘突破材料"
+msgstr "弧盤突破材料"
+
+msgid "弧盘经验"
+msgstr "弧盤經驗"
+
+msgid "甲硬币"
+msgstr "甲硬幣"
+
+msgid "空幕"
+msgstr "空幕"
+
+msgid "空幕序号"
+msgstr "空幕序號"
+
+msgid "经验与甲硬币"
+msgstr "經驗與甲硬幣"
+
+msgid "自动进行异象界域任务"
+msgstr "自動進行異象界域任務"
+
+msgid "角色经验"
+msgstr "角色經驗"
+
+msgid "选择经验与甲硬币任务的具体奖励目标"
+msgstr "選擇經驗與甲硬幣任務的具體獎勵目標"
+
+msgid "选择要进行的任务类型"
+msgstr "選擇要進行的任務類型"
+
+msgid "选择列表中的第几个项目 ({}-{})"
+msgstr "選擇列表中的第幾個項目 ({}-{})"
+
+msgid "使用滚轮加速拾取"
+msgstr "使用滾輪加速拾取"
+
+msgid "切换角色快速奔跑"
+msgstr "切換角色快速奔跑"
+
+msgid "切换角色数量"
+msgstr "切換角色數量"
+
+msgid "快速奔跑角色数量"
+msgstr "快速奔跑角色數量"
+
+msgid "按住Shift生效"
+msgstr "按住 Shift 生效"
+
+msgid "粉爪大劫案"
+msgstr "粉爪大劫案"
+
+msgid "粉爪大劫案便利性功能"
+msgstr "粉爪大劫案便利性功能"
+
+msgid "触发按键"
+msgstr "觸發按鍵"
+
+msgid "触发连点将同步生效"
+msgstr "觸發連點將同步生效"
+
+msgid "触发连点的按键 (按住生效)"
+msgstr "觸發連點的按鍵，按住該鍵生效"
+
+msgid "自动补饵卖鱼"
+msgstr "自動補餌賣魚"
+
+msgid "抛竿失败时，补充默认鱼饵并出售鱼获后重试"
+msgstr "拋竿失敗時，補充預設魚餌並出售魚獲後重試"
+
+msgid "4列对应的键盘按键"
+msgstr "4列對應的鍵盤按鍵"
+
+msgid "单曲超时时间(秒)"
+msgstr "單曲超時時間(秒)"
+
+msgid "异环鼓组音游自动打击与重试"
+msgstr "異環鼓組音遊自動打擊與重試"
+
+msgid "自动音游"
+msgstr "自動音遊"
+
+msgid "调试日志"
+msgstr "調試日誌"
+
+msgid "超时秒数"
+msgstr "超時秒數"
+
+msgid "输出调试日志"
+msgstr "輸出調試日誌"
+
+msgid "键位"
+msgstr "鍵位"
+
+msgid "Start Game"
+msgstr "啟動遊戲"
+
+msgid "Launcher Path"
+msgstr "啟動器路徑"
+
+msgid "目标消耗体力"
+msgstr "目標消耗體力"
+
+msgid "声音闪避反击"
+msgstr "聲音閃避反擊"
+
+msgid "未处于自动战斗时, 响应声音闪避或反击"
+msgstr "未處於自動戰鬥時, 響應聲音閃避或反擊"
+
+msgid ""
+"All letter/number keys, including every hotkey above, are replaced by US QWERTY\n"
+"physical positions, not your current layout's printed keys."
+msgstr ""
+"所有字母/數字按鍵，包括上方所有快捷鍵，都會按照美式 QWERTY\n"
+"物理位置替換，而不是目前鍵盤佈局上印刷的按鍵。"
+
+msgid "Use QWERTY Physical Keys"
+msgstr "使用 QWERTY 物理按鍵"
+
+msgid "店长特供"
+msgstr "店長特供"
+
+msgid "抢钱流"
+msgstr "搶錢流"
+
+msgid "游戏启动后自动登录游戏"
+msgstr "遊戲啟動後自動登入遊戲"
+
+msgid "自动循环进出关卡（需配合游戏内挂机流派使用）"
+msgstr "自動循環進出關卡（需配合遊戲內掛機流派使用）"
+
+msgid "自动登录游戏"
+msgstr "自動登入遊戲"
+
+msgid "一咖舍任务"
+msgstr "一咖舍任務"
+
+msgid "选择日常任务中的一咖舍处理方式"
+msgstr "選擇日常任務中的一咖舍處理方式"
+
+msgid "不执行"
+msgstr "不執行"
+
+msgid "输入或选择关联的角色名称"
+msgstr "輸入或選擇關聯的角色名稱"
+
+msgid "输入或选择绑定的{combo} (可选)"
+msgstr "輸入或選擇綁定的{combo}（可選）"
+
+msgid "清空已记录的操作"
+msgstr "清除已記錄的操作"
+
+msgid "自动执行黑暗赛车,请在大世界开始执行"
+msgstr "自動執行黑暗賽車，請在大世界開始執行"
+
+msgid "重置记录"
+msgstr "重置記錄"
+
+msgid "黑暗赛车"
+msgstr "黑暗賽車"
+
+msgid "Record has been reset"
+msgstr "記錄已重置"
+
+msgid "Updated successfully"
+msgstr "更新成功"
+
+msgid "都市闲趣"
+msgstr "都市閒趣"
+
+msgid "日常/周常"
+msgstr "日常/週常"
+
+msgid "※ 列表可直接输入并创建"
+msgstr "※ 列表可直接輸入並建立"
+
+msgid "输入或选择角色"
+msgstr "輸入或選擇角色"
+
+msgid "启动失败"
+msgstr "啟動失敗"
+
+msgid "21键自然音布局 (已禁用)"
+msgstr "21鍵自然音佈局 (已禁用)"
+
+msgid "36键半音布局 (12x3)"
+msgstr "36鍵半音佈局 (12x3)"
+
+msgid "中音"
+msgstr "中音"
+
+msgid "低音"
+msgstr "低音"
+
+msgid "全部歌曲"
+msgstr "全部歌曲"
+
+msgid "单曲循环"
+msgstr "單曲循環"
+
+msgid "可以弹奏"
+msgstr "可以彈奏"
+
+msgid "右下按键中心: "
+msgstr "右下按鍵中心:"
+
+msgid "定时关闭"
+msgstr "定時關閉"
+
+msgid "导入 MIDI"
+msgstr "匯入 MIDI"
+
+msgid "尚未载入音轨"
+msgstr "尚未載入音軌"
+
+msgid "左上按键中心: "
+msgstr "左上按鍵中心:"
+
+msgid "已收藏"
+msgstr "已收藏"
+
+msgid "当前乐器使用 36 键半音布局"
+msgstr "目前樂器使用 36 鍵半音佈局"
+
+msgid "打印键位映射"
+msgstr "列印鍵位映射"
+
+msgid "打开 mid_lib"
+msgstr "打開 mid_lib"
+
+msgid "乐器与键位设置"
+msgstr "樂器與鍵位設定"
+
+msgid "搜索歌曲"
+msgstr "搜尋歌曲"
+
+msgid "播放"
+msgstr "播放"
+
+msgid "播放模式"
+msgstr "播放模式"
+
+msgid "播放设置"
+msgstr "播放設定"
+
+msgid "播放速度"
+msgstr "播放速度"
+
+msgid "收藏歌曲"
+msgstr "收藏歌曲"
+
+msgid "无法弹奏"
+msgstr "無法彈奏"
+
+msgid "智能音域压缩"
+msgstr "智能音域壓縮"
+
+msgid "未选择歌曲"
+msgstr "未選擇歌曲"
+
+msgid "每个测试音间隔约 1 秒，请用调音器确认实际发音。"
+msgstr "每個測試音間隔約 1 秒，請用調音器確認實際發音。"
+
+msgid "测试中音行"
+msgstr "測試中音行"
+
+msgid "测试全部键"
+msgstr "測試全部鍵"
+
+msgid "自动乐器"
+msgstr "自動樂器"
+
+msgid "自动音高"
+msgstr "自動音高"
+
+msgid "试听选中音轨"
+msgstr "試聽選中音軌"
+
+msgid "调试校准"
+msgstr "調試校準"
+
+msgid "选择 MIDI 档案"
+msgstr "選擇 MIDI 檔案"
+
+msgid "随机播放"
+msgstr "隨機播放"
+
+msgid "音轨选择"
+msgstr "音軌選擇"
+
+msgid "音高与音域分析"
+msgstr "音高與音域分析"
+
+msgid "音高调整 (半音):"
+msgstr "音高調整 (半音):"
+
+msgid "顺序播放"
+msgstr "順序播放"
+
+msgid "高音"
+msgstr "高音"
+
+msgid "MIDI 分析失败"
+msgstr "MIDI 分析失敗"
+
+msgid "MIDI 播放失败"
+msgstr "MIDI 播放失敗"
+
+msgid "键盘布局"
+msgstr "鍵盤配置"
+
+msgid "de_DE"
+msgstr "Deutsch"
+
+msgid "en_US"
+msgstr "English"
+
+msgid "es_ES"
+msgstr "Español"
+
+msgid "fr_FR"
+msgstr "Français"
+
+msgid "ja_JP"
+msgstr "日本語"
+
+msgid "ru_RU"
+msgstr "Русский"
+
+msgid "zh_CN"
+msgstr "简体中文"
+
+msgid "zh_TW"
+msgstr "繁體中文"
+
+msgid "文案生成模型调用地址, 需兼容OpenAI接口请求格式"
+msgstr "文案生成模型調用連結，需相容OpenAI介面請求格式"
+
+msgid "模型调用超时时间(s)"
+msgstr "模型呼叫逾時時間(s)"
+
+msgid "文案生成调用模型的超时时间, 超时将回退使用本地词库, 留空使用30s"
+msgstr "文案生成呼叫模型的逾時時間, 逾時將退回使用本地詞庫, 留空使用30秒"
+
+msgid "关闭后将降级使用本地词库抽取发帖回复文案"
+msgstr "關閉後將降級使用本地詞庫抽取發文與回覆文案"
+
+msgid "发帖内容生成提示词"
+msgstr "發文內容生成提示詞"
+
+msgid "发帖内容生成提示词, 请先调试好提示词再使用"
+msgstr "發文內容生成提示詞，請先調整好提示詞再使用"
+
+msgid "发帖标题生成提示词"
+msgstr "發文標題生成提示詞"
+
+msgid "发帖标题生成提示词, 请先调试好提示词再使用"
+msgstr "發文標題生成提示詞，請先調整好提示詞再使用"
+
+msgid "呗果智能体"
+msgstr "唄果智能體"
+
+msgid "回复生成提示词"
+msgstr "回覆生成提示詞"
+
+msgid "回复生成提示词, 请先调试好提示词再使用"
+msgstr "回覆生成提示詞，請先調整好提示詞再使用"
+
+msgid "开启助手模式后, 将只会辅助生成文案"
+msgstr "開啟助手模式後，將僅會輔助生成文案"
+
+msgid "所调用模型名称"
+msgstr "所調用模型名稱"
+
+msgid "文案助手模式"
+msgstr "文案助手模式"
+
+msgid "智能体模式选项"
+msgstr "智能體模式選項"
+
+msgid "自动回帖会同时点赞"
+msgstr "自動回覆時會同步按讚"
+
+msgid "未设置请留空, 请勿泄露API_Key!"
+msgstr "未設置請留空，請勿外洩 API_Key！"
+
+msgid "需要支持视觉输入的视觉语言模型"
+msgstr "需要支援視覺輸入的視覺語言模型"
+
+msgid "模型调用API_Key"
+msgstr "模型調用 API_Key"
+
+msgid "模型调用地址"
+msgstr "模型調用位址"
+
+msgid "游戏语言"
+msgstr "遊戲語言"
+
+msgid "请选择游戏所设置的语言"
+msgstr "請選擇遊戲內設定的語言"
+
+msgid "自动发帖"
+msgstr "自動發文"
+
+msgid "自动回帖"
+msgstr "自動回覆"
+
+msgid "自动按赞"
+msgstr "自動按讚"
+
+msgid "请详阅使用说明"
+msgstr "請詳閱使用說明"
+
+msgid "调用模型"
+msgstr "調用模型"
+
+msgid "过滤水贴"
+msgstr "過濾灌水文"
+
+msgid "1"
+msgstr ""
+
+msgid "2"
+msgstr ""
+
+msgid "3"
+msgstr ""
+
+msgid "4"
+msgstr ""
+
+msgid "使用任何路径前请先阅读使用说明"
+msgstr "使用任何路徑前請先閱讀使用說明"
+
+msgid "设置为0则一直运行"
+msgstr "設定為0則一直運行"
+
+msgid "战斗角色"
+msgstr "戰鬥角色"
+
+msgid "自动粉爪大劫案"
+msgstr "自動粉爪大劫案"
+
+msgid "跑图角色"
+msgstr "跑圖角色"
+
+msgid "路径"
+msgstr "路徑"
+
+msgid "路径1(路线参考自B站UP: 早柚大魔王丶)"
+msgstr "路徑1(路線參考自B站UP: 早柚大魔王丶)"
+
+msgid "路径2(在路径1基础上优化了大厅到办公层的路线)"
+msgstr "路徑2(在路徑1基礎上優化了大廳到辦公層的路線)"
+
+msgid "选0~1个"
+msgstr "選0~1個"
+
+msgid "选1~2个"
+msgstr "選1~2個"
+
+msgid "选1个"
+msgstr "選1個"
+
+msgid "避战方法"
+msgstr "避戰方法"
+
+msgid "避战角色"
+msgstr "避戰角色"
+
+msgid "长按shift"
+msgstr "長按shift"
+
+msgid "长按攻击"
+msgstr "長按攻擊"
+
+msgid ""
+"No recorded operations were found. Please wait for the recording prompt, then follow the instructions carefully to record your actions.\n"
+"DO NOT manually switch windows!\n"
+"Wait patiently for the software to bring the game window to the foreground."
+msgstr ""
+"未找到已記錄的操作。請等待錄製提示出現，然後依照指示，仔細完成操作錄製。\n"
+"切勿手動切換視窗！\n"
+"耐心等待軟體將遊戲視窗喚起至前景。"
+
+msgid "影院约会"
+msgstr "影院約會"
+
+msgid "约会目标"
+msgstr "約會目標"
+
+msgid "自动小旋风"
+msgstr "自動小旋風"
+
+msgid "可交互「小旋风」下按开始"
+msgstr "可交互「小旋風」下按開始"
+
+msgid "难度选项"
+msgstr "難度選項"
+
+msgid "异象家具"
+msgstr "異象家具"
+
+msgid "每2小时重新登入"
+msgstr "每2小時重新登入"
+
+msgid "除了选择内建存在的 [{combo}] 外,您也可以自己输入名称来建立自己的 [文本型{combo}]。"
+msgstr "除了選擇內建存在的 [{combo}] 外,您也可以自己輸入名稱來建立自己的 [文字型{combo}]。"
+
+msgid ""
+"<b>外置代码用法:</b><br>"
+"在 [{data_manager}] 中点击 [{show_builtin}], 选中内置角色后点击 [{copy_external}] 创建可编辑副本。<br>"
+"回到此页, 选择 {external_code} 脚本, 修改 Python 代码后点击 [{apply}] 保存并绑定到当前角色。<br>"
+"也可在 [{data_manager}] 中点击 [{open_folder}] 手动编辑 .py 文件, 保存后点击 [{refresh}] 重新加载。"
+"每个文件须且仅须定义一个 BaseChar 子类。<br>"
+"外置代码会以本软件相同权限运行, 请仅使用可信来源。"
+msgstr ""
+"<b>外置程式碼用法:</b><br>"
+"在 [{data_manager}] 中點擊 [{show_builtin}], 選取內建角色後點擊 [{copy_external}] 建立可編輯副本。<br>"
+"回到此頁, 選擇 {external_code} 指令碼, 修改 Python 程式碼後點擊 [{apply}] 儲存並綁定至目前角色。<br>"
+"也可在 [{data_manager}] 中點擊 [{open_folder}] 手動編輯 .py 檔案, 儲存後點擊 [{refresh}] 重新載入。"
+"每個檔案只能定義一個 BaseChar 子類別。<br>"
+"外置程式碼會以與本軟體相同的權限執行, 請僅使用可信來源。"
+
+msgid "九百九十九夜"
+msgstr "九百九十九夜"
+
+msgid "商店购买"
+msgstr "商店購買"
+
+msgid "纽扣商店购买异构单元"
+msgstr "鈕扣商店購買異構單元"
+
+msgid "巧克力火山-底层最左边的篝火"
+msgstr "巧克力火山-底層最左邊的篝火"
+
+msgid "挂机刷经验"
+msgstr "掛機刷經驗"
+
+msgid "位置"
+msgstr "位置"
+
+msgid "赤龙古堡-龙之高塔室外篝火"
+msgstr "赤龍古堡-龍之高塔室外篝火"
+
+msgid "使用终结技"
+msgstr "使用終結技"
+
+msgid "Background Audio Routing"
+msgstr "背景音訊路由"
+
+msgid "Enable Background Audio Routing"
+msgstr "啟用背景音訊路由"
+
+msgid "SoundVolumeCommandLine Path"
+msgstr "SoundVolumeCommandLine 路徑"
+
+msgid "Background Output Device"
+msgstr "背景輸出裝置"
+
+msgid "Open SoundVolumeCommandLine Download Page"
+msgstr "開啟 SoundVolumeCommandLine 下載頁面"
+
+msgid "Optionally route the game to a selected Windows output device while it is in the background. SoundVolumeCommandLine is not bundled; select your own downloaded copy."
+msgstr "當遊戲處於背景時，可選擇性地將遊戲音訊路由到選定的 Windows 輸出裝置。本軟體未內置 SoundVolumeCommandLine，請選擇您自己下載的版本。"
+
+msgid "Switch game audio output when the game window leaves the foreground"
+msgstr "當遊戲視窗離開前景時，切換遊戲音訊輸出"
+
+msgid "Select svcl.exe downloaded from NirSoft"
+msgstr "選擇從 NirSoft 下載的 svcl.exe"
+
+msgid "Output device used while the game is in the background"
+msgstr "遊戲處於背景時使用的輸出裝置"
+
+msgid "Open the official NirSoft SoundVolumeCommandLine page"
+msgstr "開啟 NirSoft SoundVolumeCommandLine 官方頁面"
+
+msgid "SoundVolumeCommandLine (svcl.exe);;Executable Files (*.exe);;All Files (*)"
+msgstr "SoundVolumeCommandLine (svcl.exe);;可執行檔 (*.exe);;所有檔案 (*)"
+
+msgid "Select svcl.exe"
+msgstr "選擇 svcl.exe"
+
+msgid "Open Download Page"
+msgstr "開啟下載頁面"
+
+msgid ""
+"即将运行: {mode}\n"
+"\n"
+"此任务会频繁控制鼠标。\n"
+"停止方法: 按热键暂停 ok-nte, 再手动停止任务。\n"
+"\n"
+"当前热键: {hotkey}\n"
+"如不确定热键, 请点击取消, 确认后再运行。"
+msgstr ""
+"⚠️ 即將執行: {mode}\n"
+"\n"
+"此任務會頻繁控制滑鼠。\n"
+"停止方式: 按下熱鍵暫停 ok-nte, 再手動停止任務。\n"
+"\n"
+"目前熱鍵: {hotkey}\n"
+"如不確定熱鍵, 請點選取消, 確認後再執行。"
+
+msgid "赤龙古堡-残丝长巷篝火"
+msgstr "赤龍古堡-殘絲長巷篝火"
+
+msgid "战斗时长上限"
+msgstr "戰鬥時長上限"
+
+msgid "战斗时不切人"
+msgstr "戰鬥時不切人"
+
+msgid ""
+"主界面检测失败。建议操作: \n"
+"1. 关闭显卡滤镜与锐化功能；\n"
+"2. 尝试开启 Windows “自动管理应用的颜色”设置。"
+msgstr ""
+"主介面檢測失敗。建議操作: \n"
+"1. 關閉顯示卡濾鏡與銳化功能；\n"
+"2. 嘗試開啟 Windows 「自動管理應用程式的色彩」設定。"
+
+msgid "大世界检测失败: 请检查游戏内 UI 透明度是否已设置为 1.0。"
+msgstr "大世界檢測失敗: 請檢查遊戲內 UI 透明度是否已設置為 1.0。"
+
+#, python-brace-format
+msgid "当前 CPU 不支持 AVX2, OpenVINO 检测器 {model} 无法启用。"
+msgstr "目前 CPU 不支援 AVX2，無法啟用 OpenVINO 偵測器 {model}。"
+
+msgid "战斗后等待至时长上限"
+msgstr "戰鬥後等待至時長上限"
+
+msgid "羁遇赠礼"
+msgstr "羈遇贈禮"
+
+msgid "新增角色"
+msgstr "新增角色"
+
+msgid "更新当前角色"
+msgstr "更新當前角色"
+
+msgid "删除当前角色"
+msgstr "刪除當前角色"
+
+msgid "开始赠礼"
+msgstr "開始贈禮"
+
+msgid "继续赠礼"
+msgstr "繼續贈禮"
+
+msgid "停止"
+msgstr "停止"
+
+msgid "在游戏赠礼页点击{}"
+msgstr "在遊戲贈禮頁點擊{}"
+
+msgid "点击礼物卡片可设定优先级，再次点击取消"
+msgstr "點擊禮物卡片可設定優先級，再次點擊取消"
+
+msgid "赠礼状态"
+msgstr "贈禮狀態"
+
+msgid "已启用"
+msgstr "已啟用"
+
+msgid "名称"
+msgstr "名稱"
+
+msgid "角色显示名称"
+msgstr "角色顯示名稱"
+
+msgid "赠送次数"
+msgstr "贈送次數"
+
+msgid "角色名称"
+msgstr "角色名稱"
+
+msgid "礼物优先级"
+msgstr "禮物優先級"
+
+msgid "不赠送"
+msgstr "不贈送"
+
+msgid "优先级 {}"
+msgstr "優先級 {}"
+
+msgid "不可赠送"
+msgstr "不可贈送"
+
+msgid "未命名角色"
+msgstr "未命名角色"
+
+msgid "捕获失败"
+msgstr "捕獲失敗"
+
+msgid "保存失败"
+msgstr "儲存失敗"
+
+msgid "无法开始"
+msgstr "無法開始"
+
+msgid "赠礼任务未注册"
+msgstr "贈禮任務未註冊"
+
+msgid "没有可用的游戏画面"
+msgstr "沒有可用的遊戲畫面"
+
+msgid "请先捕获、选择礼物并启用至少一个角色。"
+msgstr "請先捕獲、選擇禮物並啟用至少一個角色。"
+
+msgid "使用录制功能"
+msgstr "使用錄製功能"
+
+msgid "启用后录制并回放选择目标关卡的操作"
+msgstr "啟用後會錄製並重播選擇目標關卡的操作"
+
+msgid "异象追猎"
+msgstr "異象追獵"
+
+msgid "追猎目标"
+msgstr "追獵目標"
+
+msgid "自动进行异象追猎任务"
+msgstr "自動進行異象追獵任務"
+
+msgid "领取奖励次数"
+msgstr "領取獎勵次數"
+
+msgid "设置为0则领取当前体力可领取的全部奖励"
+msgstr "設置為0則領取當前體力可領取的全部獎勵"
+
+msgid "音霸魔王"
+msgstr "音霸魔王"
+
+msgid "无首铁驭"
+msgstr "無首鐵馭"
+
+msgid "塞润尼缇"
+msgstr "塞潤尼緹"
+
+msgid "黑之书"
+msgstr "黑之書"
+
+msgid "海囚"
+msgstr "海囚"
+
+msgid "围巢鸟"
+msgstr "圍巢鳥"
+
+msgid "斑蝶"
+msgstr "斑蝶"
+
+msgid "自动战斗检测诊断"
+msgstr "自動戰鬥檢測診斷"
+
+msgid "持续检测诊断 Lv, 锁定目标标记(白色菱形)和红色血条; 请手动停止以查看完整报告"
+msgstr "持續檢測診斷 Lv, 鎖定目標標記(白色菱形)和紅色血條; 請手動停止以查看完整報告"
+
+msgid "喷泉签到"
+msgstr "噴泉簽到"
+
+msgid "防止 NTE 移动鼠标"
+msgstr "防止 NTE 移動滑鼠"
+
+msgid "后台运行时，在 NTE 将鼠标移动到屏幕中心后，自动恢复鼠标位置。"
+msgstr "背景執行時，在 NTE 將滑鼠移動到螢幕中心後，自動恢復滑鼠位置。"
+
+msgid ""
+"关联角色特征后，即可自动识别角色并使用绑定的出招表；游戏内换人/换队无需手动调整。\n"
+"未关联时，将使用通用脚本。"
+msgstr ""
+"關聯角色特徵後，即可自動識別角色並使用綁定的出招表；遊戲內換人/換隊無需手動調整。\n"
+"未關聯時，將使用通用腳本。"
+
+msgid ""
+"{fixed_team}会优先使用已填写槽位；未填写的槽位仍会自动识别。\n"
+"如果游戏内切换队伍，已填写槽位需要在软件里手动修改。"
+msgstr ""
+"{fixed_team}會優先使用已填寫槽位；未填寫的槽位仍會自動識別。\n"
+"如果遊戲內切換隊伍，已填寫槽位需要在軟體裡手動修改。"
+
+msgid "循环模式"
+msgstr "循環模式"
+
+msgid "循环序列"
+msgstr "循環序列"
+
+msgid "自动循环序号/目标"
+msgstr "自動循環序號/目標"
+
+msgid "自定义循环"
+msgstr "自訂循環"
+
+msgid "副本类型"
+msgstr "副本類型"
+
+msgid "签到方式"
+msgstr "簽到方式"
+
+msgid "签到"
+msgstr "簽到"
+
+msgid "捞币"
+msgstr "撈取硬幣"
+
+msgid "资料管理"
+msgstr "資料管理"
+
+msgid "关闭"
+msgstr "關閉"
+
+msgid "外置代码"
+msgstr "外置代碼"
+
+msgid "打开外置代码目录"
+msgstr "開啟外置程式碼目錄"
+
+msgid "日常领取"
+msgstr "日常領取"
+
+msgid "领取每日邮件和奖励"
+msgstr "領取每日郵件和獎勵"
+
+msgid "模式"
+msgstr "模式"
+
+msgid "邮件"
+msgstr "郵件"
+
+msgid "活跃度奖励"
+msgstr "活躍度獎勵"
+
+msgid "环期任务奖励"
+msgstr "環期任務獎勵"
+
+msgid "一咖舍"
+msgstr "一咖舍"
+
+msgid "领取/补货"
+msgstr "領取/補貨"
+
+msgid "全选"
+msgstr "全選"
+
+msgid "取消全选"
+msgstr "取消全選"
+
+msgid "全部折叠"
+msgstr "全部折疊"
+
+msgid "全部展开"
+msgstr "全部展開"
+
+msgid "排球之星"
+msgstr "排球之星"
+
+msgid "刷经验"
+msgstr "刷經驗"
+
+msgid "点按G"
+msgstr "點按G"
+
+msgid "挑战玛门"
+msgstr "挑戰瑪門"
+
+msgid "自动闯关"
+msgstr "自動闖關"
+
+msgid "{} 个空槽位"
+msgstr "{} 個空槽位"
+
+msgid "固定"
+msgstr "固定"
+
+msgid "已从列表移除"
+msgstr "已從清單移除"
+
+msgid "已删除"
+msgstr "已刪除"
+
+msgid "已填入"
+msgstr "已填入"
+
+msgid "已应用"
+msgstr "已套用"
+
+msgid "已更新 {} 位角色的出招表"
+msgstr "已更新 {} 位角色的出招表"
+
+msgid "应用方案"
+msgstr "套用方案"
+
+msgid "扫描失败"
+msgstr "掃描失敗"
+
+msgid "搜索方案"
+msgstr "搜尋方案"
+
+msgid "新建方案"
+msgstr "新增方案"
+
+msgid "方案中不能重复选择角色"
+msgstr "方案中不能重複選擇角色"
+
+msgid "方案列表"
+msgstr "方案清單"
+
+msgid "方案名称重复或内容无效"
+msgstr "方案名稱重複或內容無效"
+
+msgid "无法保存"
+msgstr "無法儲存"
+
+msgid "无法填入"
+msgstr "無法填入"
+
+msgid "没有可填入的角色"
+msgstr "沒有可填入的角色"
+
+msgid "等待扫描..."
+msgstr "等待掃描..."
+
+msgid "输入或选择出招表"
+msgstr "輸入或選擇出招表"
+
+msgid "队伍方案"
+msgstr "隊伍方案"
+
+msgid "队伍识别"
+msgstr "隊伍識別"
+
+msgid "提示"
+msgstr "提示"
+
+msgid "<p><b style=\"color: #d83b01;\">注意：</b>此面板 <b style=\"color: #d83b01;\">不会</b> 在进入战斗或更换阵容时实时自动刷新或同步显示。<br>这是个用于向数据库关联或添加 [角色特征] 的工具面板。<br>点击 [{scan_team}] 后点击 [关联或添加] 特征, 自动战斗时就会识别对应的角色。<br>如果不想管理 [角色特征], 可以直接使用 [{fixed_team}] 功能。</p>"
+msgstr "<p><b style=\"color: #d83b01;\">注意：</b>此面板 <b style=\"color: #d83b01;\">不會</b> 在進入戰鬥或更換陣容時即時自動刷新或同步顯示。<br>這是個用於向資料庫關聯或新增 [角色特徵] 的工具面板。<br>點擊 [{scan_team}] 後點擊 [關聯或新增] 特徵, 自動戰鬥時就會識別對應的角色。<br>如果不想管理 [角色特徵], 可以直接使用 [{fixed_team}] 功能。</p>"
+
+msgid "<p>用于配置并保存常用的 4 人队伍阵容与出招表, 修改后立即生效。<br>方案中的 1~4 号位仅用于 [{fixed_preset}] 功能; 已绑定特征的角色放在哪个号位都可以, 不影响识别。<br>点击 [{apply_preset}] 可一键更新应用方案中各角色的出招表 (未选择出招表则保持原配置不变)。<br>开启 [{fixed_preset}] 后自动战斗将直接采用此阵容, 无需等待特征识别 (未录入特征的角色亦可直接战斗)。<br>点击 [{fill_scan}] 可将上方特征扫描识别出的队伍角色快速填入当前方案。</p>"
+msgstr "<p>用於配置並儲存常用的 4 人隊伍陣容與出招表, 修改後立即生效。<br>方案中的 1~4 號位僅用於[{fixed_preset}]功能；已綁定特徵的角色放在哪個號位都可以，不影響識別。<br>點擊 [{apply_preset}] 可一鍵更新套用方案中各角色的出招表 (未選擇出招表則保持原配置不變)。<br>開啟 [{fixed_preset}] 後自動戰鬥將直接採用此陣容, 無需等待特徵識別 (未錄入特徵的角色亦可直接戰鬥)。<br>點擊 [{fill_scan}] 可將上方特徵掃描識別出的隊伍角色快速填入當前方案。</p>"
+
+#, python-brace-format
+msgid "OpenVINO 检测器 {model} 推理超时, 已自动停用。重启程序后将重新尝试启用。"
+msgstr "OpenVINO 偵測器 {model} 推論逾時，已自動停用。重新啟動程式後將再次嘗試啟用。"
+
+msgid "批量删除"
+msgstr "批量刪除"
+
+msgid "当前未绑定任何{combo}.\n遇到此角色将默认使用基础通用脚本(BaseChar)."
+msgstr "目前未綁定任何{combo}.\n遇到此角色將預設使用基礎通用腳本(BaseChar)."
+
+msgid "显示内置"
+msgstr "顯示內建"
+
+msgid "复制为外置"
+msgstr "複製為外置"
+
+msgid "复制成功"
+msgstr "複製成功"
+
+msgid "复制失败"
+msgstr "複製失敗"
+
+msgid "已成功创建外置代码: {}"
+msgstr "已成功建立外置代碼: {}"
+
+msgid "复制为外置代码"
+msgstr "複製為外置代碼"
+
+msgid "目录"
+msgstr "目錄"
+
+msgid "脚本文件名 (.py)"
+msgstr "腳本檔案名 (.py)"
+
+msgid "将在 external_chars/ 目录下生成独立的 Python 脚本供您编辑与调试."
+msgstr "將在 external_chars/ 目錄下產生獨立的 Python 腳本供您編輯與除錯."
+
+msgid "无法读取 Python 脚本."
+msgstr "無法讀取 Python 腳本."
+
+msgid "外置代码应用失败"
+msgstr "外置代碼套用失敗"
+
+msgid "已应用外置代码: {}"
+msgstr "已套用外置代碼: {}"
+
+msgid "角色"
+msgstr "角色"
+
+msgid "指令"
+msgstr "指令"
+
+msgid "请先应用更改后再运行测试."
+msgstr "請先套用變更後再執行測試."
+
+msgid "角色工具任务未注册"
+msgstr "角色工具任務未註冊"
+
+msgid "角色工具任务不可用"
+msgstr "角色工具任務不可用"
+
+msgid "询问AI"
+msgstr "詢問AI"
+
+msgid "AI提示模版已复制。请粘贴到AI聊天机器人中。"
+msgstr "AI提示範本已複製。請貼到AI聊天機器人中。"
+
+msgid "{SOURCE}\n\n我想实现: \n\n请修改上面完整的 {class_name} 角色自动化代码。\n\n只返回整个文件完整修改后的 Python 代码，不要返回补丁或解释。\n保持类名为 {class_name}。保留仍然需要的 import。\n\n在思考辅助方法、任务 API、状态、切人、冷却和战斗流程时, 请参考: \nBaseChar 角色基类: {BASE_CHAR_URL}\nCombat Planner 开发指南: {COMBAT_PLANNER_URL}"
+msgstr "{SOURCE}\n\n我想實現: \n\n請修改上面完整的 {class_name} 角色自動化程式碼。\n\n只返回整個檔案完整修改後的 Python 程式碼，不要返回補丁或解釋。\n保持類別名稱為 {class_name}。保留仍然需要的 import。\n\n在思考輔助方法、任務 API、狀態、切人、冷卻和戰鬥流程時, 請參考: \nBaseChar 角色基類: {BASE_CHAR_URL}\nCombat Planner 開發指南: {COMBAT_PLANNER_URL}"
+
+msgid "OK"
+msgstr "確認"
+
+msgid "设置"
+msgstr "設定"
+
+msgid "上传"
+msgstr "上傳"
+
+msgid "作者"
+msgstr "作者"
+
+msgid "全部作者"
+msgstr "所有作者"
+
+msgid "全部角色"
+msgstr "所有角色"
+
+msgid "内置"
+msgstr "內建"
+
+msgid "刷新"
+msgstr "重新整理"
+
+msgid "加载失败: {}"
+msgstr "載入失敗: {}"
+
+msgid "取消"
+msgstr "取消"
+
+msgid "外置"
+msgstr "外置"
+
+msgid "外置代码目录"
+msgstr "外置程式碼目錄"
+
+msgid "外置代码目录名称无效"
+msgstr "外置程式碼目錄名稱無效"
+
+msgid "外置代码目录“{}”已存在, 请修改目录名称后重试。"
+msgstr "外置程式碼目錄「{}」已存在，請修改目錄名稱後重試。"
+
+msgid "大小"
+msgstr "大小"
+
+msgid "导入"
+msgstr "匯入"
+
+msgid "导入完成"
+msgstr "匯入完成"
+
+msgid "导出"
+msgstr "匯出"
+
+msgid "导出完成"
+msgstr "匯出完成"
+
+msgid "导出社区方案"
+msgstr "匯出社群方案"
+
+msgid "导出队伍"
+msgstr "匯出隊伍"
+
+msgid "工坊"
+msgstr "工坊"
+
+msgid "工坊会显示来自公开仓库的 ZIP 方案."
+msgstr "工坊會顯示來自公開儲存庫的 ZIP 方案."
+
+msgid "已创建方案: {}"
+msgstr "已建立方案: {}"
+
+msgid "已加载 {} 个方案"
+msgstr "已載入 {} 個方案"
+
+msgid "当前方案没有可导出的出招表."
+msgstr "目前方案沒有可匯出的出招表."
+
+msgid "成员"
+msgstr "成員"
+
+msgid "描述"
+msgstr "描述"
+
+msgid "搜索名称, 说明, 作者或角色"
+msgstr "搜尋名稱, 說明, 作者或角色"
+
+msgid "操作失败"
+msgstr "操作失敗"
+
+msgid "方案说明"
+msgstr "方案說明"
+
+msgid "无法导出"
+msgstr "無法匯出"
+
+msgid "更新时间"
+msgstr "更新時間"
+
+msgid "本地方案名称"
+msgstr "本地方案名稱"
+
+msgid "正在加载工坊..."
+msgstr "正在載入工坊..."
+
+msgid "没有说明."
+msgstr "沒有說明."
+
+msgid "版本"
+msgstr "版本"
+
+msgid "社区方案"
+msgstr "社群方案"
+
+msgid "社区方案含外置代码; 导入后会以本软件权限运行, 请仅导入可信来源."
+msgstr "社群方案含外置程式碼; 匯入後會以本軟體權限執行, 請僅匯入可信來源."
+
+msgid "角色阵容"
+msgstr "角色陣容"
+
+msgid "调整筛选条件或稍后刷新工坊."
+msgstr "調整篩選條件或稍後重新整理工坊."
+
+msgid "返回"
+msgstr "返回"
+
+msgid "选择一个方案"
+msgstr "選擇一個方案"
+
+msgid "队伍配置"
+msgstr "隊伍配置"
+
+msgid "不是该角色?"
+msgstr "不是該角色?"
+
+msgid "删除方案"
+msgstr "刪除方案"
+
+msgid "检测到该方案包含外置代码，是否同时删除对应的代码文件?"
+msgstr "檢測到該方案包含外置代碼，是否同時刪除對應的代碼檔案？"
+
+msgid "全部删除"
+msgstr "全部刪除"
+
+msgid "仅删除方案"
+msgstr "僅刪除方案"
+
+msgid "方案已删除"
+msgstr "方案已刪除"
+
+msgid "部分外置代码删除失败: {}"
+msgstr "部分外置代碼刪除失敗: {}"
+
+msgid "启用开战优先级"
+msgstr "啟用開戰優先級"
+
+msgid "关闭时不按角色执行开战首切"
+msgstr "關閉時不按角色執行開戰首切"
+
+msgid "鼠标占用警告"
+msgstr "滑鼠操作警告"
+
+msgid "数据备份"
+msgstr "資料備份"
+
+msgid "用户数据"
+msgstr "使用者資料"
+
+msgid "ZIP 格式备份; 导入将覆盖当前数据"
+msgstr "ZIP 格式備份; 匯入將覆蓋當前資料"
+
+msgid "手动修改 Python 代码后, 需点击 [{refresh}] 生效"
+msgstr "手動修改 Python 代碼後, 需點擊 [{refresh}] 生效"
+
+msgid "编写指南"
+msgstr "撰寫指南"
+
+msgid "噗卡乐园 - 命中幸运星"
+msgstr "噗卡樂園 - 命中幸運星"
+
+msgid "在可进行NPC交互的位置启动任务"
+msgstr "在可進行NPC互動的位置啟動任務"
+
+msgid "从工坊填入"
+msgstr "從工坊填入"
+
+msgid "选择方案与版本, 填入名称、描述、作者和版本."
+msgstr "選擇方案與版本, 填入名稱、描述、作者和版本."
+
+msgid "填入信息"
+msgstr "填入資訊"
+
+msgid "模型生成的最大Token数量"
+msgstr "模型生成的最大Token數量"
+
+msgid "模型生成Token上限"
+msgstr "模型生成Token上限"
+
+msgid "存在失败时发送 BOT 通知"
+msgstr "存在失敗時發送 BOT 通知"
+
+msgid ""
+"开启仅失败或中断时通知, 关闭每次都通知。\n"
+"需在通知设置中启用接收渠道。"
+msgstr ""
+"開啟僅失敗或中斷時通知, 關閉每次都通知。\n"
+"需在通知設置中啟用接收渠道。"
+
+msgid "自动周赛"
+msgstr "自動週賽"
+
+msgid "复读接球/传球"
+msgstr "重複接球/傳球"
+
+msgid "脱战旋转索敌"
+msgstr "脫戰旋轉索敵"
+
+msgid "乐器"
+msgstr "樂器"
+
+msgid "钢琴"
+msgstr "鋼琴"
+
+msgid "吉他"
+msgstr "吉他"
+
+msgid "选择与游戏当前演奏界面一致的乐器"
+msgstr "選擇與遊戲目前演奏畫面一致的樂器"
+
+msgid "文件列表已变化, 无法自动更新, 请重新导入."
+msgstr "檔案清單已變更, 無法自動更新, 請重新匯入."
+
+msgid "本地源码已修改, 已跳过自动更新."
+msgstr "本機原始碼已修改, 已略過自動更新."
+
+msgid "本地安装文件缺失, 请重新导入."
+msgstr "本機安裝檔案遺失, 請重新匯入."
+
+msgid "无法读取工坊安装记录, 请检查 workshop_installs.json."
+msgstr "無法讀取工坊安裝記錄, 請檢查 workshop_installs.json."
+
+msgid "下载的方案与更新信息不一致, 请刷新工坊后重试."
+msgstr "下載的方案與更新資訊不一致, 請重新整理工坊後重試."
+
+msgid "一鍵更新"
+msgstr "一鍵更新"
+
+msgid "更新"
+msgstr "更新"
+
+msgid "更新到 {}"
+msgstr "更新至 {}"
+
+msgid "已是最新"
+msgstr "已是最新"
+
+msgid "正在更新出招表..."
+msgstr "正在更新出招表..."
+
+msgid "已更新 {} 份方案, {} 项失败"
+msgstr "已更新 {} 份方案, {} 項失敗"
+
+msgid "更新失败"
+msgstr "更新失敗"
+
+msgid "请等待当前导入或导出完成后再更新."
+msgstr "請等待目前匯入或匯出完成後再更新."
+
+msgid "加载失败"
+msgstr "載入失敗"
+
+msgid "方案"
+msgstr "方案"
+
+msgid "重命名"
+msgstr "重新命名"
+
+msgid ""
+"角色: {character}\n"
+"出招表: {combo}\n"
+"出错位置: {location}\n"
+"{error_type}: {detail}\n"
+"可能与接口或依赖不兼容, 请至工坊更新方案或将此信息反馈给方案作者."
+msgstr ""
+"角色: {character}\n"
+"出招表: {combo}\n"
+"出錯位置: {location}\n"
+"{error_type}: {detail}\n"
+"可能與介面或相依套件不相容, 請至工坊更新方案或將此資訊回報給方案作者."
+
+msgid "找不到模块加载器"
+msgstr "找不到模組載入器"
+
+msgid "外置角色模块必须且只能定义一个 BaseChar 子类"
+msgstr "外置角色模組必須且只能定義一個 BaseChar 子類別"
+
+msgid "角色实现标识重复: {impl_id}"
+msgstr "角色實作識別碼重複: {impl_id}"
+
+msgid "本次仅刷所选类型及其目标; 成功结束后才按循环模式更新下次目标。"
+msgstr "本次僅刷所選類型及其目標; 成功結束後才按循環模式更新下次目標。"
+
+msgid "每次日常仅刷当前目标, 本次不在多个目标间分配体力。\n停用: 下次仍刷当前目标。\n自动循环序号/目标: 成功结束后切到同类型的下一个序号或奖励目标, 末项后回到首项。\n自定义循环: 成功结束后按下方序列更新下次目标; 失败或跳过时不切换。"
+msgstr "每次日常僅刷目前目標, 本次不在多個目標間分配體力。\n停用: 下次仍刷目前目標。\n自動循環序號/目標: 成功結束後切到同類型的下一個序號或獎勵目標, 末項後回到首項。\n自訂循環: 成功結束後按下方序列更新下次目標; 失敗或跳過時不切換。"
+
+msgid "按列表顺序轮换, 末项后回到首项; 每次日常只刷一个目标, 下次运行才刷下一个。\n数字是副本序号, 不是次数; 例如「异能升级材料: 1」表示该类型的第1项。\n首次仍刷上方当前目标; 若其不在序列中, 成功后将下次目标设为序列首项; 空序列不切换。"
+msgstr "按清單順序輪換, 末項後回到首項; 每次日常只刷一個目標, 下次執行才刷下一個。\n數字是副本序號, 不是次數; 例如「異能升級材料: 1」表示該類型的第1項。\n首次仍刷上方目前目標; 若其不在序列中, 成功後將下次目標設為序列首項; 空序列不切換。"
+
+#, python-brace-format
+msgid "按今日累计消耗计算, 扣除已消耗体力; 每份奖励{cost}体力, 剩余目标向上取整。\n今日已消耗180体力或活跃度达100时跳过; 体力不足时仅刷可领取的次数。"
+msgstr "按今日累計消耗計算, 扣除已消耗體力; 每份獎勵{cost}體力, 剩餘目標向上取整。\n今日已消耗180體力或活躍度達100時跳過; 體力不足時僅刷可領取的次數。"
+
+msgid "筛选"
+msgstr "篩選"
+
+msgid "阵容关键词"
+msgstr "陣容關鍵詞"
+
+msgid "输入关键词后按 Enter 添加"
+msgstr "輸入關鍵詞後按 Enter 新增"
+
+msgid "移除关键词 {}"
+msgstr "移除關鍵詞 {}"
+
+msgid "展开筛选"
+msgstr "展開篩選"
+
+msgid "收起筛选"
+msgstr "收起篩選"
+
+msgid "清空筛选"
+msgstr "清空篩選"
+
+#, python-brace-format
+msgid "已安装: {installed}\n最新版本: {latest}"
+msgstr "已安裝: {installed}\n最新版本: {latest}"
+
+#, python-brace-format
+msgid "显示 {} / {} 个方案"
+msgstr "顯示 {} / {} 個方案"
+
+msgid "没有匹配的方案"
+msgstr "沒有符合條件的方案"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "异象巡礼"
+msgstr "異象巡禮"
+
+msgid "按目标清单顺序进行异象巡礼"
+msgstr "按目標清單順序進行異象巡禮"
+
+msgid "目标"
+msgstr "目標"
+
+msgid "轮换起始日期"
+msgstr "輪替起始日期"
+
+msgid "按清单顺序循环, 末项后回到首项; 重复选择表示重复挑战同一目标"
+msgstr "按清單順序循環, 最後一項結束後回到第一項; 重複選擇表示重複挑戰同一目標"
+
+msgid "可选, 格式 YYYY-MM-DD。起始日期所在周为第一周, 每逢周一按清单推进3项。本周已领取次数也计入进度。留空则每次从清单首项开始循环。"
+msgstr "選填, 格式為 YYYY-MM-DD。起始日期所在的那週為第一週, 從下一週起每逢週一按清單推進 3 項。本週已領取的次數也會計入進度。留空則每次從清單第一項開始循環。"
+
+msgid "每周开始运行日"
+msgstr "每週開始執行日"
+
+msgid "仅在所选星期至周日运行, 本周更早的日期会跳过。"
+msgstr "僅在所選星期至週日執行, 本週更早的日期會跳過。"
+
+msgid "周一"
+msgstr "週一"
+
+msgid "周二"
+msgstr "週二"
+
+msgid "周三"
+msgstr "週三"
+
+msgid "周四"
+msgstr "週四"
+
+msgid "周五"
+msgstr "週五"
+
+msgid "周六"
+msgstr "週六"
+
+msgid "周日"
+msgstr "週日"
+
+
+msgid "Close"
+msgstr "關閉"
+
+
+msgid "Drag to reorder"
+msgstr "拖曳排序"
+
+
+msgid "Failed"
+msgstr "失敗"
+
+
+msgid "Include in this daily routine"
+msgstr "加入本次日常任務"
+
+
+msgid "Name"
+msgstr "名稱"
+
+
+msgid "No tasks available."
+msgstr "目前沒有可用任務。"
+
+
+msgid "Pause"
+msgstr "暫停"
+
+
+msgid "Paused"
+msgstr "已暫停"
+
+
+msgid "Pending"
+msgstr "待執行"
+
+
+msgid "Queued"
+msgstr "排隊中"
+
+
+msgid "Reset"
+msgstr "重設"
+
+
+msgid "Resume"
+msgstr "繼續"
+
+
+msgid "Routine settings"
+msgstr "日常設定"
+
+
+msgid "Run info"
+msgstr "執行資訊"
+
+
+msgid "Running"
+msgstr "執行中"
+
+
+msgid "Select a task to see its settings."
+msgstr "選擇任務以查看其設定。"
+
+
+msgid "Skipped"
+msgstr "已略過"
+
+
+msgid "Start"
+msgstr "開始"
+
+
+msgid "Stop"
+msgstr "停止"
+
+
+msgid "Succeeded"
+msgstr "成功"
+
+
+msgid "Task settings"
+msgstr "任務設定"
+
+
+msgid "Value"
+msgstr "數值"
+
+
+msgid "检测到该方案包含外置代码, 是否同时删除对应的代码文件?"
+msgstr "偵測到此方案包含外置程式碼, 是否同時刪除對應的程式碼檔案?"
+
+
+msgid "角色列表"
+msgstr "角色列表"
+
+msgid "音轨"
+msgstr "音軌"
+
+msgid "已选音轨"
+msgstr "已選音軌"
+
+msgid "选中音符"
+msgstr "選中音符"
+
+msgid "体力本"
+msgstr "體力本"
+
+msgid "允许约会目标兜底"
+msgstr "允許約會目標備援"
+
+msgid "支持正则表达式匹配目标名称, 留空时选择顶部可选目标"
+msgstr "支援以正規表示式比對目標名稱, 留白時選擇最上方可選目標"
+
+msgid "指定目标找不到或不可用时, 尝试选择顶部可选目标"
+msgstr "指定目標找不到或無法選取時, 嘗試選擇最上方可選目標"
+
+msgid "领奖失败时留在副本"
+msgstr "領獎失敗時留在副本"
+
+msgid "领奖失败时停留在副本并通知"
+msgstr "領獎失敗時留在副本並通知"
+
+msgid "自动倒带投币"
+msgstr "自動倒帶投幣"
+
+msgid "自动倒带投币刷驱动块: 选择难度与投币次数, 自动跳过动画并按词条权重上锁出货或弃用低质驱动块"
+msgstr "自動倒帶投幣刷驅動塊: 選擇難度與投幣次數, 自動跳過動畫並按詞條權重上鎖出貨或棄用低質驅動塊"
+
+msgid "可从大世界, 空幕页, 倒带街机界面或结算界面直接启动. 默认选择高级难度 + 投币10次 + 蛇形顺序(上排左到右, 下排右到左). 若仅需保留优质胚子可调整「处理动作模式」或阈值; 设置「保留代币下限」可避免把代币刷光."
+msgstr "可從大世界, 空幕頁, 倒帶街機介面或結算介面直接啟動. 預設選擇高級難度 + 投幣10次 + 蛇形順序(上排左到右, 下排右到左). 若僅需保留優質胚子可調整「處理動作模式」或閾值; 設定「保留代幣下限」可避免把代幣刷光."
+
+msgid "难度"
+msgstr "難度"
+
+msgid "投币方式"
+msgstr "投幣方式"
+
+msgid "投币模式"
+msgstr "投幣模式"
+
+msgid "最大投币轮次"
+msgstr "最大投幣輪次"
+
+msgid "保留代币下限"
+msgstr "保留代幣下限"
+
+msgid "余额不足10连时改单抽"
+msgstr "餘額不足10連時改單抽"
+
+msgid "评分策略"
+msgstr "評分策略"
+
+msgid "自定义词条权重"
+msgstr "自訂詞條權重"
+
+msgid "处理动作模式"
+msgstr "處理動作模式"
+
+msgid "出货上锁阈值"
+msgstr "出貨上鎖閾值"
+
+msgid "弃用阈值"
+msgstr "棄用閾值"
+
+msgid "扫描顺序"
+msgstr "掃描順序"
+
+msgid "完成后返回主界面"
+msgstr "完成後返回主介面"
+
+msgid "选择倒带街机难度(高级/中级/初级难度)"
+msgstr "選擇倒帶街機難度(高級/中級/初級難度)"
+
+msgid "选择每次投币10次或投币1次"
+msgstr "選擇每次投幣10次或投幣1次"
+
+msgid "随机选择或保持当前模式(初级难度无模式切换)"
+msgstr "隨機選擇或保持目前模式(初級難度無模式切換)"
+
+msgid "最多投币轮次(0 表示不限轮次, 直到代币不足)"
+msgstr "最多投幣輪次(0 表示不限輪次, 直到代幣不足)"
+
+msgid "剩余代币低于或扣款后低于此值时停止投币"
+msgstr "剩餘代幣低於或扣款後低於此值時停止投幣"
+
+msgid "选择投币10次但余额不足时自动改为投币1次"
+msgstr "選擇投幣10次但餘額不足時自動改為投幣1次"
+
+msgid "选择驱动块副词条评分预设或使用自定义权重"
+msgstr "選擇驅動塊副詞條評分預設或使用自訂權重"
+
+msgid "当评分策略选「自定义权重」时生效, 格式如: 暴击率:35,伤害增加:30,暴击伤害:28,攻击力%:20,固定攻击:10"
+msgstr "當評分策略選「自訂權重」時生效, 格式如: 暴击率:35,伤害增加:30,暴击伤害:28,攻击力%:20,固定攻击:10"
+
+msgid "控制对出货/低质驱动块执行上锁, 弃用或仅记录"
+msgstr "控制對出貨/低質驅動塊執行上鎖, 棄用或僅記錄"
+
+msgid "总分大于等于该值视为出货(触发上锁)"
+msgstr "總分大於等於該值視為出貨(觸發上鎖)"
+
+msgid "总分低于该值视为低质(触发弃用)"
+msgstr "總分低於該值視為低質(觸發棄用)"
+
+msgid "十连结算页遍历顺序(默认上排从左到右, 下排从右到左)"
+msgstr "十連結算頁遍歷順序(預設上排從左到右, 下排從右到左)"
+
+msgid "任务结束后按 Esc 返回大世界主界面"
+msgstr "任務結束後按 Esc 返回大世界主介面"
+
+msgid "初级难度"
+msgstr "初級難度"
+
+msgid "中级难度"
+msgstr "中級難度"
+
+msgid "高级难度"
+msgstr "高級難度"
+
+msgid "投币10次"
+msgstr "投幣10次"
+
+msgid "投币1次"
+msgstr "投幣1次"
+
+msgid "随机选择"
+msgstr "隨機選擇"
+
+msgid "保持当前"
+msgstr "保持目前"
+
+msgid "蛇形(上左到右/下右到左)"
+msgstr "蛇形(上左到右/下右到左)"
+
+msgid "逐行(从左到右)"
+msgstr "逐行(從左到右)"
+
+msgid "上锁出货并弃用低质"
+msgstr "上鎖出貨並棄用低質"
+
+msgid "仅上锁出货"
+msgstr "僅上鎖出貨"
+
+msgid "仅弃用低质"
+msgstr "僅棄用低質"
+
+msgid "全部不操作(仅记录)"
+msgstr "全部不操作(僅記錄)"
+
+msgid "输出通用"
+msgstr "輸出通用"
+
+msgid "源码启发式(NTE-Tuner)"
+msgstr "源碼啟發式(NTE-Tuner)"
+
+msgid "双暴优先(严格)"
+msgstr "雙暴優先(嚴格)"
+
+msgid "功能辅助(环合/侵陷)"
+msgstr "功能輔助(環合/侵陷)"
+
+msgid "生命/奶妈"
+msgstr "生命/奶媽"
+
+msgid "防御向"
+msgstr "防禦向"
+
+msgid "自定义权重"
+msgstr "自訂權重"
+
+msgid "自动商店兑换"
+msgstr "自動商店兌換"
+
+msgid "自动兑换商店内的道具与材料: 按从左到右顺序拉满兑换, 一页兑完自动滚动, 直到兑换币不足或全部兑完"
+msgstr "自動兌換商店內的道具與材料: 按從左到右順序拉滿兌換, 一頁兌完自動滾動, 直到兌換幣不足或全部兌完"
+
+msgid "默认兑换当前已打开的商店页; 如需从大世界自动进店, 可在配置中选择物流商店, 呗果商店, 勋章商店或异境回收站. 默认全部兑换(包含不限购商品); 如需保留部分商品不兑换, 可在「不兑换商品」中勾选或补充关键字."
+msgstr "預設兌換目前開啟的商店頁; 如需從大世界自動進店, 可在設定中選擇物流商店, 唄果商店, 勳章商店或異境回收站. 預設全部兌換(包含不限購商品); 如需保留部分商品不兌換, 可在「不兌換商品」中勾選或補充關鍵字."
+
+msgid "目标商店"
+msgstr "目標商店"
+
+msgid "从顶部开始"
+msgstr "從頂部開始"
+
+msgid "最大滚动次数"
+msgstr "最大滾動次數"
+
+msgid "不兑换商品"
+msgstr "不兌換商品"
+
+msgid "跳过商品关键字"
+msgstr "跳過商品關鍵字"
+
+msgid "选择当前已打开的商店页, 或指定玩法商店自动前往"
+msgstr "選擇目前開啟的商店頁, 或指定玩法商店自動前往"
+
+msgid "启动后先将商店商品列表滚回顶部再开始兑换"
+msgstr "啟動後先將商店商品列表滾回頂部再開始兌換"
+
+msgid "向下滚动的最大页数上限, 防止异常页面无限滚动"
+msgstr "向下滾動的最大頁數上限, 防止異常頁面無限滾動"
+
+msgid "勾选不需要自动兑换的商品名称(默认不勾选即全部兑换)"
+msgstr "勾選不需要自動兌換的商品名稱(預設不勾選即全部兌換)"
+
+msgid "补充要跳过的自定义商品名称或关键字(英文逗号分隔, 与上方不兑换商品合并生效)"
+msgstr "補充要跳過的自訂商品名稱或關鍵字(英文逗號分隔, 與上方不兌換商品合併生效)"
+
+msgid "兑换完成后按 Esc 返回大世界主界面"
+msgstr "兌換完成後按 Esc 返回大世界主介面"
+
+msgid "当前商店页"
+msgstr "目前商店頁"
+
+msgid "物流商店"
+msgstr "物流商店"
+
+msgid "呗果商店"
+msgstr "唄果商店"
+
+msgid "勋章商店"
+msgstr "勳章商店"
+
+msgid "异境回收站"
+msgstr "異境回收站"
+
+msgid "方斯"
+msgstr "方斯"
+
+msgid "染剂"
+msgstr "染劑"
+
+msgid "猎人攻略"
+msgstr "獵人攻略"
+
+msgid "井屑达人"
+msgstr "井屑達人"
+
+msgid "超屑井主"
+msgstr "超屑井主"
+
+msgid "捏造骰子"
+msgstr "捏造骰子"
+
+msgid "渔获大作战"
+msgstr "漁獲大作戰"
+
+msgid "只刷等级不自动卖鱼, 在可进行NPC交互的位置启动任务"
+msgstr "只刷等級不自動賣魚, 在可進行NPC互動的位置啟動任務"
+
+msgid "未在配置或注册表中找到启动器路径, 请手动启动异环启动器"
+msgstr "未在設定或登錄檔中找到啟動器路徑, 請手動啟動異環啟動器"
+
+msgid "无法从路径启动异环启动器: {launcher_path}"
+msgstr "無法從路徑啟動異環啟動器: {launcher_path}"
+
+msgid "自动追球"
+msgstr "自動追球"
+
+msgid "自动调整视角并移动到落点。关闭后, 刷经验和闯关仍会复读接球/传球, 周赛仅发球和扣球。"
+msgstr "自動調整視角並移動到落點。關閉後，刷經驗和闖關仍會重複接球/傳球，週賽僅自動發球和扣球。"
+
+msgid "活动"
+msgstr "活動"
