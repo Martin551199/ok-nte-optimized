@@ -891,6 +891,7 @@ class TaskExecutor:
                         break
             except TaskDisabledException:
                 logger.info(f"TaskDisabledException, continue {task}")
+                exit_after_stop = not is_trigger_task and task.enabled and bool(task.exit_after_task)
                 if not is_trigger_task:
                     # A one-time task that raised TaskDisabledException itself
                     # is finished; trigger tasks keep their enabled setting.
@@ -898,10 +899,15 @@ class TaskExecutor:
                 self._finish_task(task, is_trigger_task)
                 communicate.notification.emit('Stopped', task.name, False,
                                               False, None, None, None)
+                if exit_after_stop:
+                    logger.info(f'Exiting app after {task.name} stopped because exit_after_task is enabled')
+                    communicate.quit.emit()
+                    break
             except FinishedException:
                 logger.info(f"FinishedException, breaking")
                 break
             except Exception as e:
+                exit_after_error = not is_trigger_task and task.enabled and bool(task.exit_after_task)
                 if isinstance(e, CaptureException):
                     communicate.capture_error.emit()
                 name = task.name
@@ -924,6 +930,10 @@ class TaskExecutor:
                     communicate.screenshot.emit(frame, error_screenshot_name(task, e), True, None)
                 self.current_task = None
                 communicate.task.emit(None)
+                if exit_after_error:
+                    logger.info(f'Exiting app after {name} failed because exit_after_task is enabled')
+                    communicate.quit.emit()
+                    break
             finally:
                 self._finish_task(task, is_trigger_task)
         self.destroy()

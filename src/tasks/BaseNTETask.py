@@ -43,8 +43,23 @@ MSG_MAIN_DETECTION_FAILED = (
 MSG_WORLD_DETECTION_FAILED = "大世界检测失败: 请检查游戏内 UI 透明度是否已设置为 1.0。"
 MSG_ACCOUNT_CONFIRMATION = "游戏入口等待确认。请在游戏窗口完成登录并进入主界面，任务随后继续。"
 ACCOUNT_CONFIRMATION = re.compile(r"^(?:(?:使用其他方式)?登[录錄入]|log\s*in|sign\s*in)$", re.I)
+LOGIN_SUBMIT_BUTTON = re.compile(r"^(?:登[录錄入]|log\s*in|sign\s*in)$", re.I)
+MANUAL_LOGIN_REQUIRED = re.compile(
+    r"(?:验证码|获取验证码|请输入|输入密码|密码登录|扫码|二维码|滑块|安全验证|人机|图形验证|captcha|verify|password|qr\s*code)",
+    re.I,
+)
+LOGIN_LOADING_TEXT = re.compile(
+    r"(?:正在)?(?:登[录錄入]|加[载載]|连[接結]|验[证證])中|loading|logging\s*in|connecting",
+    re.I,
+)
 GAME_ENTRY = re.compile(r"^(?:[点點][击擊])?(?:进入游戏|進入遊戲|开始游戏|開始遊戲)$|^(?:enter|start)\s+game$", re.I)
-GAME_ENTRY_RETRY_DELAY = 1.0
+LOGIN_POPUP_RETRY_DELAY = 4.0
+LOGIN_POPUP_MAX_ATTEMPTS = 5
+LOGIN_POPUP_CONFIRM_DELAY = 25.0
+LOGIN_POST_CLOSE_SETTLE = 4.0
+GAME_ENTRY_RETRY_DELAY = 3.0
+GAME_ENTRY_MAX_ATTEMPTS = 15
+GAME_ENTRY_CONFIRM_DELAY = 48.0
 TRAVEL_TEXT = re.compile(r"^(?:快速\s*)?[传傳]\s*送$|^(?:fast\s+travel|teleport)$", re.I)
 MOUSE_CONTROL_WARNING_TITLE = "鼠标占用警告"
 MOUSE_CONTROL_WARNING = (
@@ -80,7 +95,15 @@ class BaseNTETask(
         self._init_char_ui_state()
         self.next_monthly_card_start: datetime | None = None
         self._account_confirmation_pending = False
+        self._manual_login_required = False
+        self._login_popup_seen = False
+        self._login_popup_clicked_at = None
+        self._login_popup_last_click_at = None
+        self._login_popup_attempts = 0
+        self._login_popup_closed_at = None
         self._game_entry_clicked_at = None
+        self._game_entry_last_click_at = None
+        self._game_entry_attempts = 0
         self._game_entry_retried = False
         self._last_interval_action_time: dict[Any, clock.TimePoint] = {}
         self._action_interval_lock = threading.Lock()
@@ -829,7 +852,15 @@ class BaseNTETask(
 
     def ensure_main(self, esc=True, in_world=False, check_exit=False, time_out=30):
         self._account_confirmation_pending = False
+        self._manual_login_required = False
+        self._login_popup_seen = False
+        self._login_popup_clicked_at = None
+        self._login_popup_last_click_at = None
+        self._login_popup_attempts = 0
+        self._login_popup_closed_at = None
         self._game_entry_clicked_at = None
+        self._game_entry_last_click_at = None
+        self._game_entry_attempts = 0
         self._game_entry_retried = False
         if not self.scene.logged_in():
             time_out = 600
@@ -927,49 +958,496 @@ class BaseNTETask(
         else:
             self.next_monthly_card_start = None
 
+    def _log_account_confirmation_warning(self):
+        self.log_gated(
+            "warning",
+            MSG_ACCOUNT_CONFIRMATION,
+            interval=120,
+            notify=True,
+            key="account_confirmation",
+        )
+
+    @staticmethod
+    def _normalize_login_text(text: str) -> str:
+        return re.sub(r"\s+(?=[\u4e00-\u9fff])", "", text).strip()
+
+    def _find_game_account_popup(self) -> int:
+        if self.is_browser() or self.is_adb():
+            return 0
+        hwnd_window = getattr(self, "hwnd", None)
+        game_hwnd = getattr(hwnd_window, "hwnd", 0)
+        if not game_hwnd:
+            return 0
+        try:
+            import win32con
+            import win32gui
+            import win32process
+            from ok.util.win32_window import _same_install, get_exe_by_hwnd, get_window_bounds
+            from src import LAUNCHER_EXE
+
+            _, game_pid = win32process.GetWindowThreadProcessId(game_hwnd)
+            game_exe = getattr(hwnd_window, "exe_full_path", None) or get_exe_by_hwnd(game_hwnd)[1]
+            gx, gy, _, _, gw, gh, _ = get_window_bounds(game_hwnd)
+            launcher_names = {
+                str(name).lower()
+                for name in (LAUNCHER_EXE if isinstance(LAUNCHER_EXE, (list, tuple, set)) else (LAUNCHER_EXE,))
+                if name
+            }
+            found = []
+
+            def collect(hwnd, _):
+                if found or hwnd == game_hwnd:
+                    return True
+                if not win32gui.IsWindowVisible(hwnd) or not win32gui.IsWindowEnabled(hwnd):
+                    return True
+                px, py, _, _, pw, ph, _ = get_window_bounds(hwnd)
+                if pw < 200 or ph < 200:
+                    return True
+                owner = win32gui.GetWindow(hwnd, win32con.GW_OWNER)
+                if owner == game_hwnd:
+                    found.append(hwnd)
+                    return True
+                _, pid = win32process.GetWindowThreadProcessId(hwnd)
+                if pid and pid == game_pid:
+                    found.append(hwnd)
+                    return True
+                name, exe, _ = get_exe_by_hwnd(hwnd)
+                if _same_install(exe, game_exe):
+                    found.append(hwnd)
+                    return True
+                if name and name.lower() in launcher_names:
+                    cls = win32gui.GetClassName(hwnd)
+                    overlaps = (
+                        gw > 0 and gh > 0
+                        and px < gx + gw and px + pw > gx
+                        and py < gy + gh and py + ph > gy
+                    )
+                    if overlaps and "ToolSaveBits" in cls:
+                        found.append(hwnd)
+                        return True
+                return True
+
+            win32gui.EnumWindows(collect, None)
+            return found[0] if found else 0
+        except Exception as exc:
+            logger.debug(f"find game account popup failed: {exc}")
+            return 0
+
+    def _has_game_account_popup(self) -> bool:
+        return bool(self._find_game_account_popup())
+
+    @staticmethod
+    def _activate_popup_hwnd(popup_hwnd: int) -> bool:
+        import win32api
+        import win32con
+        import win32gui
+
+        if win32gui.IsIconic(popup_hwnd):
+            win32gui.ShowWindow(popup_hwnd, win32con.SW_RESTORE)
+        if win32gui.GetForegroundWindow() == popup_hwnd:
+            return True
+        try:
+            win32gui.BringWindowToTop(popup_hwnd)
+            win32gui.SetForegroundWindow(popup_hwnd)
+            if win32gui.GetForegroundWindow() == popup_hwnd:
+                return True
+        except Exception:
+            pass
+        try:
+            win32api.keybd_event(win32con.VK_MENU, 0, 0, 0)
+            win32api.keybd_event(win32con.VK_MENU, 0, win32con.KEYEVENTF_KEYUP, 0)
+        except Exception:
+            pass
+        flags = win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_SHOWWINDOW
+        try:
+            win32gui.SetWindowPos(popup_hwnd, win32con.HWND_TOPMOST, 0, 0, 0, 0, flags)
+            win32gui.SetWindowPos(popup_hwnd, win32con.HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+            win32gui.BringWindowToTop(popup_hwnd)
+            win32gui.SetForegroundWindow(popup_hwnd)
+        except Exception:
+            pass
+        return win32gui.GetForegroundWindow() == popup_hwnd
+
+    @staticmethod
+    def _send_hardware_left_click(down_time: float = 0.08) -> bool:
+        import ctypes
+        from ok.device.intercation import INPUT, MOUSEINPUT, SendInput
+
+        mouse_down = INPUT(0, MOUSEINPUT(0, 0, 0, 0x0002, 0, None))
+        mouse_up = INPUT(0, MOUSEINPUT(0, 0, 0, 0x0004, 0, None))
+        sent_down = SendInput(1, ctypes.pointer(mouse_down), ctypes.sizeof(INPUT))
+        time.sleep(down_time)
+        sent_up = SendInput(1, ctypes.pointer(mouse_up), ctypes.sizeof(INPUT))
+        return bool(sent_down and sent_up)
+
+    def _capture_popup_window(self, popup_hwnd: int):
+        import ctypes
+        import cv2
+        import numpy as np
+        import win32gui
+        from ok.device.capture_methods.bitblt_utils import (
+            BitBltCtxDummy,
+            capture_by_bitblt,
+            capture_desktop_by_bitblt,
+            clean_up_bitblt,
+            clean_up_desktop_bitblt,
+        )
+        from ok.util.win32_window import get_window_bounds
+
+        client_x, client_y, _, _, client_w, client_h, monitor_scale = get_window_bounds(popup_hwnd)
+        if client_w <= 0 or client_h <= 0:
+            return None
+        window_scale = monitor_scale
+        try:
+            window_scale = ctypes.windll.user32.GetDpiForWindow(popup_hwnd) / 96.0
+        except Exception:
+            pass
+        ratio = monitor_scale / window_scale if window_scale and window_scale < monitor_scale else 1.0
+        off_x = 0
+        off_y = 0
+        try:
+            wr = win32gui.GetWindowRect(popup_hwnd)
+            off_x = client_x - wr[0]
+            off_y = client_y - wr[1]
+        except Exception:
+            pass
+
+        img = None
+        ctx = BitBltCtxDummy()
+        try:
+            cap_w = max(1, int(client_w / ratio))
+            cap_h = max(1, int(client_h / ratio))
+            raw = capture_by_bitblt(
+                ctx, popup_hwnd, cap_w, cap_h, int(off_x / ratio), int(off_y / ratio), True
+            )
+            if raw is not None and raw.size > 0 and int(raw[:, :, :3].max()) > 10:
+                img = np.ascontiguousarray(raw[:, :, :3])
+                if ratio != 1.0:
+                    img = cv2.resize(img, (client_w, client_h), interpolation=cv2.INTER_LINEAR)
+        finally:
+            clean_up_bitblt(ctx)
+
+        if img is None:
+            self._activate_popup_hwnd(popup_hwnd)
+            time.sleep(0.05)
+            desk_ctx = BitBltCtxDummy()
+            try:
+                raw = capture_desktop_by_bitblt(desk_ctx, client_w, client_h, client_x, client_y)
+                if raw is not None and raw.size > 0:
+                    img = np.ascontiguousarray(raw[:, :, :3])
+            finally:
+                clean_up_desktop_bitblt(desk_ctx)
+
+        if img is None or img.size == 0:
+            return None
+        return img, client_x, client_y, client_w, client_h, ratio
+
+    def _click_popup_button(self, popup_hwnd: int, button: Box, client_x: int, client_y: int, ratio: float) -> bool:
+        import win32api
+        import win32con
+        import win32gui
+
+        bx, by = button.relative_with_variance(0.5, 0.5)
+        msg_x = int(round(bx / ratio)) if ratio != 1.0 else int(bx)
+        msg_y = int(round(by / ratio)) if ratio != 1.0 else int(by)
+        abs_x = int(client_x + bx)
+        abs_y = int(client_y + by)
+        lparam = win32api.MAKELONG(msg_x, msg_y)
+        interaction = getattr(self.executor, "interaction", None)
+
+        def do_click():
+            is_fg = self._activate_popup_hwnd(popup_hwnd)
+            win32gui.PostMessage(popup_hwnd, win32con.WM_ACTIVATE, win32con.WA_ACTIVE, 0)
+            if interaction is not None and hasattr(interaction, "_cursor_sync"):
+                interaction._cursor_sync.set_cursor_pos((abs_x, abs_y))
+                interaction._cursor_sync.mark_internal_move()
+            else:
+                win32api.SetCursorPos((abs_x, abs_y))
+            win32gui.PostMessage(popup_hwnd, win32con.WM_MOUSEMOVE, 0, lparam)
+            time.sleep(0.08)
+            if is_fg and win32gui.GetForegroundWindow() == popup_hwnd:
+                clicked = self._send_hardware_left_click(down_time=0.08)
+                self.log_info(f"popup SendInput left_click {button.name} ({msg_x}, {msg_y}) ok={clicked}")
+            else:
+                win32gui.PostMessage(popup_hwnd, win32con.WM_LBUTTONDOWN, win32con.MK_LBUTTON, lparam)
+                time.sleep(0.06)
+                win32gui.PostMessage(popup_hwnd, win32con.WM_LBUTTONUP, 0, lparam)
+                clicked = True
+                self.log_info(f"popup PostMessage left_click {button.name} ({msg_x}, {msg_y})")
+            time.sleep(0.15)
+            return clicked
+
+        return bool(self.operate(do_click, block=True, restore_cursor=True))
+
+    def _handle_external_login_popup(self, popup_hwnd: int) -> bool:
+        self._login_popup_seen = True
+        self._login_popup_closed_at = None
+        if self._manual_login_required:
+            self._account_confirmation_pending = True
+            self._log_account_confirmation_warning()
+            self.sleep(0.7)
+            return True
+
+        captured = self._capture_popup_window(popup_hwnd)
+        if captured is None:
+            self._account_confirmation_pending = True
+            self._log_account_confirmation_warning()
+            self.sleep(0.7)
+            return True
+
+        popup_frame, client_x, client_y, _client_w, client_h, ratio = captured
+        boxes = self.ocr(0.20, 0.10, 0.80, 0.90, threshold=0.75, frame=popup_frame, log=False)
+        labels = [(box, self._normalize_login_text(box.name)) for box in boxes]
+
+        if any(MANUAL_LOGIN_REQUIRED.search(text) for _, text in labels):
+            self.log_warning("检测到外部登录弹窗需要人工验证或输入凭据，暂停自动点击。")
+            self._manual_login_required = True
+            self._account_confirmation_pending = True
+            self._log_account_confirmation_warning()
+            self.sleep(0.7)
+            return True
+
+        if any(LOGIN_LOADING_TEXT.search(text) for _, text in labels):
+            self.log_info_gated("外部登录弹窗正在加载登录状态，等待完成。", interval=5)
+            self.sleep(0.7)
+            return True
+
+        login_btn = next(
+            (
+                box for box, text in labels
+                if LOGIN_SUBMIT_BUTTON.fullmatch(text) and box.center()[1] >= client_h * 0.40
+            ),
+            None,
+        )
+        if login_btn is None:
+            now = self.clock.now()
+            if (
+                self._login_popup_clicked_at is not None
+                and now - self._login_popup_clicked_at < LOGIN_POPUP_CONFIRM_DELAY
+            ):
+                self.sleep(0.7)
+                return True
+            self._account_confirmation_pending = True
+            self._log_account_confirmation_warning()
+            self.sleep(0.7)
+            return True
+
+        now = self.clock.now()
+        first_click = self._login_popup_clicked_at
+        last_click = self._login_popup_last_click_at
+        elapsed_first = now - first_click if first_click is not None else None
+        elapsed_last = now - last_click if last_click is not None else None
+        if (
+            self._login_popup_attempts >= LOGIN_POPUP_MAX_ATTEMPTS
+            and elapsed_first is not None
+            and elapsed_first >= LOGIN_POPUP_CONFIRM_DELAY
+        ):
+            self._manual_login_required = True
+            self._account_confirmation_pending = True
+            self._log_account_confirmation_warning()
+            self.sleep(0.7)
+            return True
+
+        if self._login_popup_attempts < LOGIN_POPUP_MAX_ATTEMPTS:
+            if elapsed_last is not None and elapsed_last < LOGIN_POPUP_RETRY_DELAY:
+                self.sleep(min(0.7, LOGIN_POPUP_RETRY_DELAY - elapsed_last))
+                return True
+            if self._click_popup_button(popup_hwnd, login_btn, client_x, client_y, ratio):
+                click_time = self.clock.now()
+                self._login_popup_attempts += 1
+                self._login_popup_last_click_at = click_time
+                if first_click is None:
+                    self._login_popup_clicked_at = click_time
+                self.log_info(
+                    f"检测到外部登录弹窗，已点击「登录」按钮（第 {self._login_popup_attempts}/{LOGIN_POPUP_MAX_ATTEMPTS} 次），等待登录加载完成。"
+                )
+        self.sleep(0.7)
+        return True
+
+    def _reset_title_entry_after_login_popup(self):
+        self._login_popup_seen = False
+        self._login_popup_clicked_at = None
+        self._login_popup_last_click_at = None
+        self._login_popup_attempts = 0
+        self._login_popup_closed_at = self.clock.now()
+        self._manual_login_required = False
+        self._account_confirmation_pending = False
+        self._game_entry_clicked_at = None
+        self._game_entry_last_click_at = None
+        self._game_entry_attempts = 0
+        self._game_entry_retried = False
+        self.log_info("外部登录弹窗已关闭，等待游戏完成账号加载后点击进入游戏。")
+
+    def _click_game_entry(self, entry, *, use_hardware_click: bool = False) -> bool:
+        x, y = entry.relative_with_variance(0.5, 0.5)
+        interaction = getattr(self.executor, "interaction", None)
+
+        def do_click():
+            if (
+                not self.is_browser()
+                and not self.is_adb()
+                and interaction is not None
+                and hasattr(interaction, "post")
+                and hasattr(interaction, "try_activate")
+            ):
+                try:
+                    import win32api
+                    import win32con
+
+                    interaction.try_activate(force=True)
+                    if hasattr(interaction, "_cursor_sync") and hasattr(interaction, "capture"):
+                        abs_x, abs_y = interaction.capture.get_abs_cords(x, y)
+                        interaction._cursor_sync.set_cursor_pos((abs_x, abs_y))
+                        interaction._cursor_sync.mark_internal_move()
+                    interaction.post(win32con.WM_MOUSEMOVE, 0, win32api.MAKELONG(int(x), int(y)))
+                    time.sleep(0.12)
+                except Exception as exc:
+                    logger.debug(f"title entry pre-hover failed: {exc}")
+            if use_hardware_click and not self.is_browser() and not self.is_adb() and self.is_foreground():
+                clicked = self._send_hardware_left_click(down_time=0.08)
+                self.log_info(f"title SendInput left_click {entry.name} ({int(x)}, {int(y)}) ok={clicked}")
+                self.executor.reset_scene()
+            else:
+                clicked = self.click(
+                    x, y, name=entry.name, interval=-1, move=True, down_time=0.08, after_sleep=0
+                )
+            # Keep the cursor over the title button briefly before operate() restores it,
+            # so a slow cold-start or display-off frame still sees the cursor on release.
+            time.sleep(0.20)
+            return clicked
+
+        return bool(
+            self.operate(
+                do_click,
+                block=True,
+                restore_cursor=True,
+            )
+        )
+
     def check_login(self):
         if self.scene.logged_in():
             return False
+
+        popup_hwnd = self._find_game_account_popup()
+        if popup_hwnd:
+            return self._handle_external_login_popup(popup_hwnd)
+        if self._login_popup_seen:
+            self._reset_title_entry_after_login_popup()
+
         if not (self.find_one(Labels.login_setting) or self.find_one_scaled(
             Labels.login_setting, box=self.box_of_screen(0.85, 0.0, 1.0, 0.14),
             scale_range=(0.8, 1.3), scale_step=0.1, threshold=0.87, use_gray_scale=True,
         )):
-            if self._game_entry_clicked_at is not None and self.clock.now() - self._game_entry_clicked_at >= 30:
+            last_click = self._game_entry_last_click_at or self._game_entry_clicked_at
+            if last_click is not None and self.clock.now() - last_click >= 30:
                 self._account_confirmation_pending = True
-                self.log_warning_gated(MSG_ACCOUNT_CONFIRMATION, interval=120, notify=True)
-            if self._account_confirmation_pending or self._game_entry_clicked_at is not None:
+                self._log_account_confirmation_warning()
+            elif self._account_confirmation_pending:
+                self._log_account_confirmation_warning()
+            if (
+                self._account_confirmation_pending
+                or self._game_entry_clicked_at is not None
+                or self._login_popup_closed_at is not None
+            ):
                 self.sleep(0.7)
                 return True
             return False
 
+        # Wait briefly after closing the login popup so the game finishes applying the session.
+        if self._login_popup_closed_at is not None:
+            settled_for = self.clock.now() - self._login_popup_closed_at
+            if settled_for < LOGIN_POST_CLOSE_SETTLE:
+                self.sleep(min(0.7, LOGIN_POST_CLOSE_SETTLE - settled_for))
+                return True
+
         # Read only the lower button area, below the account details.
-        labels = [(box, re.sub(r"\s+(?=[\u4e00-\u9fff])", "", box.name))
+        labels = [(box, self._normalize_login_text(box.name))
                   for box in self.ocr(0.24, 0.56, 0.76, 0.95, threshold=0.75, log=False)]
+        if any(LOGIN_LOADING_TEXT.search(text) for _, text in labels):
+            self.log_info_gated("游戏标题页正在加载登录状态，等待完成。", interval=5)
+            self.sleep(0.7)
+            return True
+
+        if any(MANUAL_LOGIN_REQUIRED.search(text) for _, text in labels):
+            self._manual_login_required = True
+            self._account_confirmation_pending = True
+            self._log_account_confirmation_warning()
+            self.sleep(0.7)
+            return True
+
+        in_game_login = next((box for box, text in labels if LOGIN_SUBMIT_BUTTON.fullmatch(text)), None)
+        if in_game_login is not None and not self._manual_login_required:
+            now = self.clock.now()
+            first_click = self._login_popup_clicked_at
+            last_click = self._login_popup_last_click_at
+            elapsed_first = now - first_click if first_click is not None else None
+            elapsed_last = now - last_click if last_click is not None else None
+            if (
+                self._login_popup_attempts >= LOGIN_POPUP_MAX_ATTEMPTS
+                and elapsed_first is not None
+                and elapsed_first >= LOGIN_POPUP_CONFIRM_DELAY
+            ):
+                self._manual_login_required = True
+                self._account_confirmation_pending = True
+                self._log_account_confirmation_warning()
+            elif self._login_popup_attempts < LOGIN_POPUP_MAX_ATTEMPTS:
+                if elapsed_last is not None and elapsed_last < LOGIN_POPUP_RETRY_DELAY:
+                    self.sleep(min(0.7, LOGIN_POPUP_RETRY_DELAY - elapsed_last))
+                    return True
+                if not self.is_foreground():
+                    self.bring_to_front()
+                elif self._click_game_entry(in_game_login):
+                    click_time = self.clock.now()
+                    self._login_popup_attempts += 1
+                    self._login_popup_last_click_at = click_time
+                    if first_click is None:
+                        self._login_popup_clicked_at = click_time
+                    self.log_info(
+                        f"已点击标题页「登录」按钮（第 {self._login_popup_attempts}/{LOGIN_POPUP_MAX_ATTEMPTS} 次），等待登录加载完成。"
+                    )
+            self.sleep(0.7)
+            return True
+
         if any(ACCOUNT_CONFIRMATION.fullmatch(text) for _, text in labels):
             self._account_confirmation_pending = True
-            self.log_warning_gated(MSG_ACCOUNT_CONFIRMATION, interval=120, notify=True)
-        elif not self._account_confirmation_pending:
+            self._log_account_confirmation_warning()
+        elif self._account_confirmation_pending:
+            self._log_account_confirmation_warning()
+        else:
             entry = next((box for box, text in labels if GAME_ENTRY.fullmatch(text)), None)
             if entry is not None:
+                now = self.clock.now()
                 first_click = self._game_entry_clicked_at
-                elapsed = self.clock.now() - first_click if first_click is not None else None
-                if elapsed is not None and elapsed >= 10:
+                last_click = self._game_entry_last_click_at
+                elapsed_first = now - first_click if first_click is not None else None
+                elapsed_last = now - last_click if last_click is not None else None
+                if (
+                    self._game_entry_attempts >= GAME_ENTRY_MAX_ATTEMPTS
+                    and elapsed_first is not None
+                    and elapsed_first >= GAME_ENTRY_CONFIRM_DELAY
+                ):
                     # The game's account popup can cover the title without appearing in the game capture.
                     self._account_confirmation_pending = True
-                    self.log_warning_gated(MSG_ACCOUNT_CONFIRMATION, interval=120, notify=True)
-                elif elapsed is None or not self._game_entry_retried:
-                    if elapsed is not None and elapsed < GAME_ENTRY_RETRY_DELAY:
-                        self.sleep(min(0.7, GAME_ENTRY_RETRY_DELAY - elapsed))
+                    self._log_account_confirmation_warning()
+                elif self._game_entry_attempts < GAME_ENTRY_MAX_ATTEMPTS:
+                    if elapsed_last is not None and elapsed_last < GAME_ENTRY_RETRY_DELAY:
+                        self.sleep(min(0.7, GAME_ENTRY_RETRY_DELAY - elapsed_last))
                         return True
                     if not self.is_foreground():
                         self.bring_to_front()
-                    elif self.operate_click(entry, action_name="enter_game_title"):
+                    elif self._click_game_entry(entry, use_hardware_click=self._game_entry_attempts >= 2):
+                        click_time = self.clock.now()
+                        self._game_entry_attempts += 1
+                        self._game_entry_last_click_at = click_time
+                        self._login_popup_closed_at = None
                         if first_click is None:
-                            self._game_entry_clicked_at = self.clock.now()
+                            self._game_entry_clicked_at = click_time
                             self.log_info("已点击游戏标题页的进入按钮，等待游戏主界面。")
                         else:
                             self._game_entry_retried = True
-                            self.log_info("仍在游戏标题页，已重新识别并点击一次进入按钮。")
+                            self.log_info(
+                                f"仍在游戏标题页，已重新识别并点击进入按钮（第 {self._game_entry_attempts}/{GAME_ENTRY_MAX_ATTEMPTS} 次）。"
+                            )
         self.sleep(0.7)
         return True
 
