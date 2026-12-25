@@ -37,6 +37,12 @@ def ratio_text_to_number(supported_ratio):
     return supported_ratio_list[0] / supported_ratio_list[1]
 
 
+def resolution_matches(width, height, ratio, min_size):
+    return (width > 0 and height > 0
+            and (ratio is None or abs(width / height - ratio) <= 0.01 * ratio)
+            and (min_size is None or (width >= min_size[0] and height >= min_size[1])))
+
+
 def compare_path_safe(str1, str2):
     if str1 is None and str2 is None:
         return True
@@ -125,7 +131,7 @@ class _NoNativeWindows:
         return False
 
     @staticmethod
-    def resize_window(hwnd, width, height):
+    def resize_window(hwnd, width, height, bounds=None):
         return False
 
     @staticmethod

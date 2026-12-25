@@ -12,10 +12,11 @@ Schedule Task Tab - 计划任务管理界面
 
 import re
 import threading
+from copy import deepcopy
 from typing import Optional, List, Callable
 
 from PySide6.QtCore import QCoreApplication, QSize, Qt, QTime, QTimer, Signal
-from PySide6.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy,
+from PySide6.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLayout, QLineEdit, QScrollArea, QSizePolicy,
                                QTimeEdit, QVBoxLayout, QWidget)
 
 from ok import Logger, og
@@ -28,9 +29,10 @@ from ok.ui.qt.kit.inputs import ComboBox, NumberBox
 from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.switch import Switch
 from ok.ui.qt.kit.theme import theme
+from ok.util.schedule_profiles import ScheduleProfiles, task_identifier
 from ok.util.windows_schedule import (
     WindowsScheduleManager, ScheduleTaskInfo, TriggerType,
-    resolve_schedule_task_index,
+    extract_task_target, resolve_schedule_task_index,
     format_next_run_time as core_format_next_run_time,
     infer_trigger_type as core_infer_trigger_type,
     normalize_trigger_type as core_normalize_trigger_type,
@@ -122,11 +124,14 @@ def status_tone(status: str) -> str:
 class ScheduleRow(QFrame):
     """One scheduled task: name, status, trigger and next run, enable switch and actions."""
 
-    def __init__(self, task_info: ScheduleTaskInfo, on_delete=None, on_view=None, on_toggle=None, parent=None):
+    def __init__(self, task_info: ScheduleTaskInfo, *, on_delete=None, on_view=None, on_toggle=None,
+                 on_run=None, details_factory=None, parent=None):
         super().__init__(parent)
         self.setObjectName("scheduleRow")
         self.task_key = task_key(task_info)
         self._on_toggle = on_toggle
+        self._details_factory = details_factory
+        self.details = None
 
         self.tile = QLabel(self)
         self.tile.setObjectName("taskTile")
@@ -156,16 +161,48 @@ class ScheduleRow(QFrame):
         self.delete_button.setToolTip(_tr("Delete"))
         self.delete_button.clicked.connect(lambda: on_delete(self.task_key) if on_delete else None)
 
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(16, 12, 12, 12)
+        self.run_button = Button("立即运行", icon="play", variant="subtle", parent=self)
+        self.run_button.setToolTip("使用 Windows 按此计划的设置立即运行")
+        self.run_button.clicked.connect(lambda: on_run(self.task_key) if on_run else None)
+        self.expand_button = Button(icon="chevron-right", variant="subtle", parent=self)
+        self.expand_button.setAccessibleName("展开计划配置")
+        self.expand_button.setToolTip("展开计划配置")
+        self.expand_button.clicked.connect(self._toggle_details)
+
+        self.body = QVBoxLayout(self)
+        self.body.setContentsMargins(16, 12, 12, 12)
+        self.body.setSpacing(10)
+        layout = QHBoxLayout()
+        self.body.addLayout(layout)
         layout.setSpacing(12)
         layout.addWidget(self.tile)
         layout.addLayout(text, 1)
+        layout.addWidget(self.run_button)
         layout.addWidget(self.enabled_switch)
         layout.addSpacing(6)
         layout.addWidget(self.view_button)
         layout.addWidget(self.delete_button)
+        layout.addWidget(self.expand_button)
         self.update_task(task_info)
+
+    def _toggle_details(self):
+        if self.details is None and self._details_factory is not None:
+            self.details = self._details_factory(self, self.task_info)
+            if self.details is not None:
+                self.body.addWidget(self.details)
+                self.details.hide()
+        if self.details is not None:
+            expanded = self.details.isHidden()
+            self.details.setVisible(expanded)
+            self.expand_button.set_icon('chevron-down' if expanded else 'chevron-right')
+            text = '收起计划配置' if expanded else '展开计划配置'
+            self.expand_button.setAccessibleName(text)
+            self.expand_button.setToolTip(text)
+
+    def dispose_details(self):
+        editor = getattr(self.details, 'routine_editor', None)
+        if editor is not None:
+            editor.dispose()
 
     def _toggled(self, checked):
         if self._on_toggle is not None:
@@ -179,7 +216,8 @@ class ScheduleRow(QFrame):
 
     def signature(self, task_info: ScheduleTaskInfo):
         return (og.app.tr(task_info.name), _tr(task_info.status), self.detail_text(task_info),
-                task_info.enabled, task_info.read_only)
+                task_info.enabled, task_info.read_only, task_info.profile_id,
+                task_info.last_run_time, task_info.last_result, task_info.task_identifier, task_info.exits_after_run)
 
     def update_task(self, task_info: ScheduleTaskInfo):
         self.task_info = task_info
@@ -191,12 +229,17 @@ class ScheduleRow(QFrame):
         self.status_pill.set_tone(status_tone(task_info.status))
         self.status_pill.setVisible(bool(task_info.status))
         self.detail_label.setText(self.detail_text(task_info))
+        running = status_tone(task_info.status) == 'accent'
         self.enabled_switch.blockSignals(True)
         self.enabled_switch.setChecked(task_info.enabled)
         self.enabled_switch.blockSignals(False)
         self.enabled_switch.update()
         for control in (self.enabled_switch, self.view_button, self.delete_button):
-            control.setEnabled(not task_info.read_only)
+            control.setEnabled(not task_info.read_only and not running)
+        self.run_button.setEnabled(not task_info.read_only and task_info.enabled and not running)
+        self.expand_button.setEnabled(not task_info.read_only)
+        if self.details is not None:
+            self.details.update_status(task_info)
 
 
 class ScheduleGroup(QWidget):
@@ -225,8 +268,8 @@ class ScheduleGroup(QWidget):
     def has_task(self, key: str) -> bool:
         return key in self.rows
 
-    def add_task_row(self, task_info: ScheduleTaskInfo, on_delete=None, on_view=None, on_toggle=None) -> ScheduleRow:
-        row = ScheduleRow(task_info, on_delete, on_view, on_toggle, self.card)
+    def add_task_row(self, task_info: ScheduleTaskInfo, **callbacks) -> ScheduleRow:
+        row = ScheduleRow(task_info, parent=self.card, **callbacks)
         self.rows[row.task_key] = row
         self.rows_layout.addWidget(row)
         self._sync()
@@ -240,6 +283,7 @@ class ScheduleGroup(QWidget):
     def remove_task_row(self, key: str):
         row = self.rows.pop(key, None)
         if row is not None:
+            row.dispose_details()
             row.hide()
             row.deleteLater()
             self._sync()
@@ -251,6 +295,78 @@ class ScheduleGroup(QWidget):
             row.setProperty("first", index == 0)
             row.style().unpolish(row)
             row.style().polish(row)
+
+
+class ScheduleDetails(QWidget):
+    """An editable copy of one plan's settings from its task source."""
+
+    def __init__(self, source, editor, task_info, on_save, parent=None):
+        super().__init__(parent)
+        self.editor = editor
+        self.routine_editor = None
+        columns = QVBoxLayout(self)
+        columns.setContentsMargins(0, 4, 0, 4)
+        columns.setSpacing(8)
+        header = QHBoxLayout()
+        self.summary = Label('', 'secondary', self)
+        self.summary.setWordWrap(True)
+        self.source_name = og.app.tr(source.name)
+        self.save_button = Button('保存计划配置', icon='check', variant='primary', parent=self)
+        self.save_button.clicked.connect(lambda: on_save(self))
+        header.addWidget(self.summary, 1)
+        header.addWidget(self.save_button)
+        columns.addLayout(header)
+        self.last_run = Label('', 'caption', self)
+        columns.addWidget(self.last_run)
+
+        if getattr(editor, 'routine_task_configs', None) is not None:
+            from src.ui.DailyRoutineTab import DailyRoutineTab
+
+            self.routine_editor = DailyRoutineTab(schedule_editor=editor)
+            self.routine_editor.executor = og.executor
+            self.routine_editor.vBoxLayout.setContentsMargins(0, 4, 0, 0)
+            self.routine_editor.setFixedHeight(470)
+            self.routine_editor.view.setMaximumHeight(470)
+            self.form = self.routine_editor
+        else:
+            from ok.ui.qt.tasks.config_form import ConfigForm
+
+            self.form = QScrollArea(self)
+            self.form.setFrameShape(QFrame.Shape.NoFrame)
+            self.form.setWidgetResizable(True)
+            panel = ConfigForm(editor, editor.config, editor.default_config,
+                               editor.config_description, editor.config_type)
+            self.form.setWidget(panel if not panel.is_empty else Label('此任务来源没有可编辑的参数。', 'secondary'))
+            self.form.setFixedHeight(44 if panel.is_empty else 320)
+            if panel.is_empty:
+                panel.deleteLater()
+        columns.addWidget(self.form)
+        self.accept_saved()
+        self.update_status(task_info)
+
+    def _settings(self):
+        return dict(self.editor.config), dict(getattr(self.editor, 'routine_task_configs', None) or {})
+
+    def accept_saved(self):
+        self.saved_settings = deepcopy(self._settings())
+
+    def has_changes(self):
+        return self._settings() != self.saved_settings
+
+    def update_status(self, task_info):
+        independent = '独立配置' if task_info.profile_id else '沿用来源，保存后改为独立配置'
+        exits = task_info.exits_after_run or (not task_info.profile_id and self.editor.config.get('Exit After Task'))
+        exit_text = '完成后退出' if exits else '完成后保留窗口'
+        self.summary.setText(f'{self.source_name}  ·  {independent}  ·  {exit_text}')
+        raw_last = task_info.last_run_time or ''
+        has_run = bool(raw_last) and not raw_last.startswith(('1899-', '1999-11-30'))
+        self.last_run.setVisible(has_run)
+        if has_run:
+            last = format_next_run_time(raw_last)
+            self.last_run.setText(f'上次运行 {last}  ·  Windows 返回值 0x{task_info.last_result & 0xffffffff:08X}')
+        editable = status_tone(task_info.status) != 'accent'
+        self.save_button.setEnabled(editable)
+        self.form.setEnabled(editable)
 
 
 # --- dialogs -------------------------------------------------------------------------
@@ -361,7 +477,11 @@ class CreateScheduleTaskDialog(Dialog):
             self.task_combo.addItem(_dialog_tr("No tasks available"))
             self.task_combo.setEnabled(False)
 
-        self.form = ScheduleForm(self, leading_rows=[(_dialog_tr("Select Task"), self.task_combo)])
+        self.name_edit = QLineEdit(self.panel)
+        self.name_edit.setMaxLength(100)
+        self.name_edit.setPlaceholderText("留空时使用来源名称")
+        self.form = ScheduleForm(self, leading_rows=[("计划名称", self.name_edit),
+                                                    ("任务来源", self.task_combo)])
         self.trigger_combo = self.form.trigger_combo
         self.auto_exit_check = self.form.auto_exit_check
         self.accepted.connect(self.on_create)
@@ -384,7 +504,8 @@ class CreateScheduleTaskDialog(Dialog):
         task_index = og.executor.onetime_tasks.index(selected_task) + 1
         trigger_type, timeout_hours, start_hour, start_minute, auto_exit, interval_days, interval_hours = \
             self.form.values()
-        self.task_created.emit(selected_task.name, task_index, trigger_type, timeout_hours, start_hour, start_minute,
+        name = self.name_edit.text().strip() or selected_task.name
+        self.task_created.emit(name, task_index, trigger_type, timeout_hours, start_hour, start_minute,
                                auto_exit, interval_days, interval_hours)
 
 
@@ -402,12 +523,14 @@ class ModifyScheduleTaskDialog(Dialog):
         self.task_info = task_info
 
         try:
-            self.task_index, auto_exit_default = self._parse_args(task_info.actions)
+            self.task_index, _ = self._parse_args(task_info.actions)
+            auto_exit_default = task_info.exits_after_run
             if task_info.task_identifier:
                 self.task_index = resolve_schedule_task_index(
                     task_info.task_identifier, og.executor.onetime_tasks)
             timeout_default = self._parse_timeout(task_info.xml_config)
-            start_default = self._parse_start_time(task_info.next_run_time)
+            boundary = re.search(r'<StartBoundary>([^<]+)', task_info.xml_config or '')
+            start_default = self._parse_start_time(boundary.group(1) if boundary else task_info.next_run_time)
             interval_default = self._parse_custom_interval(task_info)
             trigger_index = trigger_type_to_index_for_task(task_info)
         except Exception as e:
@@ -417,11 +540,13 @@ class ModifyScheduleTaskDialog(Dialog):
 
         name_value = Label(og.app.tr(task_info.name), "body", self.panel)
         name_value.setToolTip(f"{og.app.tr(task_info.name)} ({task_info.name})")
-        index_value = Label(str(self.task_index), "mono", self.panel)
+        tasks = og.executor.onetime_tasks
+        source_name = og.app.tr(tasks[self.task_index - 1].name) if 1 <= self.task_index <= len(tasks) else "未知来源"
+        source_value = Label(source_name, "body", self.panel)
 
         self.form = ScheduleForm(self, trigger_index, start_default, interval_default, timeout_default,
                                  auto_exit_default, leading_rows=[(_dialog_tr("Task Name"), name_value),
-                                                                  (_dialog_tr("Task Index (-t)"), index_value)])
+                                                                  ("任务来源", source_value)])
         self.trigger_combo = self.form.trigger_combo
         self.auto_exit_check = self.form.auto_exit_check
         self.accepted.connect(self.on_modify)
@@ -521,11 +646,16 @@ class ScheduleTaskTab(QWidget):
         self.groups: dict[str, ScheduleGroup] = {}
         self.refreshing = False
         self._notify_refresh = False
+        self._polling = False
         self.tasks_loaded.connect(self.on_tasks_loaded)
         self.refresh_failed.connect(self.on_refresh_failed)
         self.task_updated_signal.connect(self.on_task_updated_ui)
         self.init_ui()
         self.setup_manager()
+        self.status_timer = QTimer(self)
+        self.status_timer.setInterval(5000)
+        self.status_timer.timeout.connect(self._poll_status)
+        self.status_timer.start()
         self.render_tasks(self.schedule_manager.cache.get_all())
         self.load_tasks()
 
@@ -556,6 +686,7 @@ class ScheduleTaskTab(QWidget):
         self.groups_layout = QVBoxLayout(self.groups_widget)
         self.groups_layout.setContentsMargins(0, 0, 0, 0)
         self.groups_layout.setSpacing(20)
+        self.groups_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self.groups_layout.setAlignment(Qt.AlignTop)
         self.scroll = QScrollArea(self)
         self.scroll.setWidgetResizable(True)
@@ -597,6 +728,7 @@ class ScheduleTaskTab(QWidget):
 
     def setup_manager(self):
         self.schedule_manager = WindowsScheduleManager(config=self.config)
+        self.profiles = ScheduleProfiles((self.config or {}).get('config_folder'))
         self.schedule_manager.register_update_callback(self.on_task_updated)
 
     def load_tasks(self):
@@ -616,6 +748,8 @@ class ScheduleTaskTab(QWidget):
         for app_name in list(self.groups):
             if app_name not in grouped_tasks:
                 group = self.groups.pop(app_name)
+                for row in group.rows.values():
+                    row.dispose_details()
                 group.hide()
                 group.deleteLater()
 
@@ -639,7 +773,8 @@ class ScheduleTaskTab(QWidget):
             row = group.rows.get(task_key(task_info))
             if row is None:
                 group.add_task_row(task_info, on_delete=self.on_task_deleted, on_view=self.on_task_view,
-                                   on_toggle=self.on_task_toggled)
+                                   on_toggle=self.on_task_toggled, on_run=self.on_task_run,
+                                   details_factory=self._create_details)
             elif row.shown != row.signature(task_info):
                 row.update_task(task_info)
 
@@ -664,31 +799,40 @@ class ScheduleTaskTab(QWidget):
         self.refreshing = False
         self.setEnabled(True)
         self.render_tasks(tasks)
-        logger.info(f"Loaded {len(tasks)} tasks")
+        if not self._polling:
+            logger.info(f"Loaded {len(tasks)} tasks")
         if self._notify_refresh:
             self.show_success(self.tr("Tasks refreshed"))
 
     def on_refresh_failed(self, error_message: str):
         self.refreshing = False
         self.setEnabled(True)
-        self.show_error(self.tr("Refresh failed") + f": {error_message}")
+        if not self._polling:
+            self.show_error(self.tr("Refresh failed") + f": {error_message}")
 
-    def on_refresh(self, checked=False, *, notify=True):
+    def _poll_status(self):
+        if self.isVisible():
+            self.on_refresh(notify=False, poll=True)
+
+    def on_refresh(self, checked=False, *, notify=True, poll=False):
         """刷新任务列表"""
         if self.refreshing:
             return
 
         self.refreshing = True
         self._notify_refresh = notify
+        self._polling = poll
         # Prevent scheduler mutations from waiting on the worker's lock in Qt.
-        self.setEnabled(False)
+        if not poll:
+            self.setEnabled(False)
 
         def refresh():
             try:
-                from ok.ui.qt.tasks.schedule_index_sync import sync_schedule_task_indexes
-                sync_schedule_task_indexes(rewrite_argv=False)
-                self.schedule_manager.cache.load_cache()
-                tasks = self.schedule_manager.query_all_tasks(force_sync=True)
+                if not poll:
+                    from ok.ui.qt.tasks.schedule_index_sync import sync_schedule_task_indexes
+                    sync_schedule_task_indexes(rewrite_argv=False)
+                    self.schedule_manager.cache.load_cache()
+                tasks = self.schedule_manager.query_all_tasks(force_sync=True, persist=not poll)
                 self.tasks_loaded.emit(tasks)
             except Exception as e:
                 self.refresh_failed.emit(str(e))
@@ -714,7 +858,7 @@ class ScheduleTaskTab(QWidget):
             tasks = og.executor.onetime_tasks if og.executor.onetime_tasks else []
             if isinstance(task_index, int) and 1 <= task_index <= len(tasks):
                 task = tasks[task_index - 1]
-                return f"{task.__class__.__module__}.{task.__class__.__name__}"
+                return task_identifier(task)
         except Exception:
             logger.exception("Failed to resolve task_identifier")
         return None
@@ -736,41 +880,83 @@ class ScheduleTaskTab(QWidget):
             logger.error(f"Failed to open modify dialog: {e}")
             self.show_error(self.tr("Failed to open modify dialog") + f": {e}")
 
+    def _source_task(self, task_info):
+        tasks = og.executor.onetime_tasks
+        target = task_info.task_identifier or extract_task_target(task_info.actions, task_info.xml_config)
+        if target and not target.isdigit():
+            index = resolve_schedule_task_index(target, tasks)
+            if index > 0:
+                return tasks[index - 1]
+            return og.ok.get_onetime_task(target)
+        index = int(target) if target else task_info.task_index
+        if 1 <= index <= len(tasks):
+            return tasks[index - 1]
+        raise ValueError('找不到此计划的任务来源。')
+
+    def _create_details(self, row, task_info):
+        try:
+            source = self._source_task(task_info)
+            editor = self.profiles.editor_task(source, task_info.profile_id)
+            return ScheduleDetails(source, editor, task_info,
+                                   lambda widget: self._save_details(row, widget), row)
+        except (ValueError, OSError) as error:
+            self.show_error(f'无法展开计划配置：{error}')
+
+    def _save_details(self, row, widget):
+        existing = row.task_info.profile_id
+        new_profile = None
+        try:
+            new_profile = self.profiles.save(widget.editor, existing)
+            if not existing:
+                self.schedule_manager.set_task_profile(
+                    row.task_key, new_profile, inherit_exit=bool(widget.editor.config.get('Exit After Task')),
+                )
+        except Exception as error:
+            if new_profile and not existing:
+                self.profiles.remove(new_profile)
+            self.show_error(f'无法保存计划配置：{error}')
+            return
+        widget.accept_saved()
+        self.show_success('计划配置已保存')
+        self.load_tasks()
+
+    def on_task_run(self, task_path):
+        group = self._find_group(task_path)
+        row = group.rows.get(task_path) if group else None
+        if row is None or not row.run_button.isEnabled():
+            return
+        if row.details is not None and row.details.has_changes():
+            self.show_error('请先保存此计划的修改，再立即运行。')
+            return
+        controller = getattr(og.app, 'start_controller', None)
+        if (getattr(controller, 'starting', False) or og.executor.current_task is not None
+                or any(task.enabled for task in og.executor.onetime_tasks)):
+            self.show_error('当前窗口已有任务正在运行或排队。')
+            return
+        try:
+            if row.task_info.profile_id:
+                profile = self.profiles.load(row.task_info.profile_id)
+                if profile['source'] != task_identifier(self._source_task(row.task_info)):
+                    raise ValueError('此计划的配置与任务来源不匹配。')
+            self.schedule_manager.run_task(task_path)
+        except Exception as error:
+            self.show_error(f'无法立即运行计划：{error}')
+            return
+        self.show_success('已请求 Windows 立即运行此计划')
+        self.load_tasks()
+
     def on_task_modified(self, task_name: str, task_index: int, trigger_type: TriggerType, timeout_hours: int,
                          start_hour: int, start_minute: int, auto_exit: bool, interval_days: int = 0,
                          interval_hours: int = 0):
         try:
-            current = self.schedule_manager.cache.get(task_name)
-            enabled = current.enabled if current else True
-            # 优先沿用缓存的稳定标识；旧任务没有则按索引反查任务实例
-            task_identifier = getattr(current, "task_identifier", None) if current else None
-            task_identifier = task_identifier or self._task_identifier(task_index)
-
-            if not self.schedule_manager.delete_task(task_name):
-                self.show_error(self.tr("Failed to modify task: cannot delete old task"))
-                return
-
-            success = self.schedule_manager.create_task(
-                task_name=current.name if current else task_name,
-                task_index=task_index,
-                trigger_type=trigger_type,
-                timeout_hours=timeout_hours,
-                start_hour=start_hour,
-                start_minute=start_minute,
-                auto_exit=auto_exit,
-                enabled=enabled,
-                interval_days=interval_days,
-                interval_hours=interval_hours,
-                task_identifier=task_identifier,
+            self.schedule_manager.edit_task_timing(
+                task_name, trigger_type, timeout_hours, start_hour, start_minute,
+                auto_exit, interval_days, interval_hours,
             )
-            if success:
-                self.load_tasks()
-                self.show_success(self.tr("Task modified successfully"))
-            else:
-                self.show_error(self.tr("Failed to modify task"))
-        except Exception as e:
-            logger.error(f"Failed to modify task: {e}")
-            self.show_error(self.tr("Failed to modify task") + f": {e}")
+            self.load_tasks()
+            self.show_success(self.tr("Task modified successfully"))
+        except Exception as error:
+            self.show_error(self.tr("Failed to modify task") + f": {error}")
 
     def on_create_task(self):
         dialog = CreateScheduleTaskDialog(self)
@@ -783,7 +969,10 @@ class ScheduleTaskTab(QWidget):
     def on_task_created(self, name: str, task_index: int, trigger_type: TriggerType, timeout_hours: int,
                         start_hour: int, start_minute: int, auto_exit: bool, interval_days: int = 0,
                         interval_hours: int = 0):
+        profile_id = None
         try:
+            source = og.executor.onetime_tasks[task_index - 1]
+            profile_id = self.profiles.save(source)
             success = self.schedule_manager.create_task(
                 task_name=name or f"AutoTask_{task_index}",
                 task_index=task_index,
@@ -795,16 +984,20 @@ class ScheduleTaskTab(QWidget):
                 enabled=True,
                 interval_days=interval_days,
                 interval_hours=interval_hours,
-                task_identifier=self._task_identifier(task_index),
+                task_identifier=task_identifier(source),
+                profile_id=profile_id,
             )
-            if success:
-                self.load_tasks()
-                self.show_success(self.tr("Task created successfully"))
-            else:
-                self.show_error(self.tr("Failed to create task"))
-        except Exception as e:
-            logger.error(f"Failed to create task: {e}")
-            self.show_error(self.tr("Failed to create task") + f": {e}")
+        except Exception as error:
+            if profile_id:
+                self.profiles.remove(profile_id)
+            self.show_error(self.tr("Failed to create task") + f": {error}")
+            return
+        if success:
+            self.load_tasks()
+            self.show_success(self.tr("Task created successfully"))
+        else:
+            self.profiles.remove(profile_id)
+            self.show_error(self.tr("Failed to create task"))
 
     def on_task_deleted(self, task_name: str):
         task_info = self.schedule_manager.cache.get(task_name)
@@ -846,6 +1039,10 @@ class ScheduleTaskTab(QWidget):
         show_toast(self, message, self.tr("Error"), tone="danger", duration=6000)
 
     def closeEvent(self, event):
+        self.status_timer.stop()
         if self.schedule_manager:
             self.schedule_manager.stop_background_sync()
+        for group in self.groups.values():
+            for row in group.rows.values():
+                row.dispose_details()
         super().closeEvent(event)

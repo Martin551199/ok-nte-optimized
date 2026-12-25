@@ -5,13 +5,13 @@ import time
 from concurrent.futures import Future
 
 from ok.core.events import communicate
-from ok.core.notifications import alert_info
+from ok.core.notifications import alert_error, alert_info
 from ok.task.exceptions import FinishedException, TaskDisabledException, WaitFailedException, CaptureException, \
     HotkeyConfigException, ExecutorBusyException
 from ok.util.GlobalConfig import basic_options
 from ok.util.logger import Logger, config_logger
 from ok.util.process import is_cuda_12_or_above, prevent_sleeping
-from ok.util.window import ratio_text_to_number
+from ok.util.window import ratio_text_to_number, resolution_matches
 
 logger = Logger.get_logger(__name__)
 
@@ -297,7 +297,7 @@ class TaskExecutor:
         return (snapshot[0].copy(), snapshot[1]) if snapshot is not None else None
 
     def check_frame_and_resolution(self, supported_ratio, min_size, time_out=8.0, frame=None):
-        if supported_ratio is None or min_size is None:
+        if supported_ratio is None and min_size is None:
             return True, '0x0'
         logger.info(f'start check_frame_and_resolution')
         self.device_manager.update_resolution_for_hwnd()
@@ -309,23 +309,12 @@ class TaskExecutor:
             logger.error(f'check_frame_and_resolution failed can not get frame after {time_out} {time.time() - start}')
             return False, '0x0'
         height, width = frame.shape[:2]
-        actual_ratio = 0
-        if height == 0:
-            actual_ratio = 0
-        else:
-            actual_ratio = width / height
-        supported_ratio = ratio_text_to_number(supported_ratio)
-        # Calculate the difference between the actual and supported ratios
-        difference = abs(actual_ratio - supported_ratio)
-        support = difference <= 0.01 * supported_ratio
+        ratio = ratio_text_to_number(supported_ratio) if supported_ratio else None
+        support = resolution_matches(width, height, ratio, min_size)
         if not support:
             logger.error(f'resolution error {width}x{height} {frame is None}')
         if not support and frame is not None:
             communicate.screenshot.emit(frame, "resolution_error", False, None)
-        # Check if the difference is within 1%
-        if support and min_size is not None:
-            if width < min_size[0] or height < min_size[1]:
-                support = False
         return support, f"{width}x{height}"
 
     def can_capture(self):
@@ -349,6 +338,10 @@ class TaskExecutor:
                 if time_out is not None:
                     busy_wait = min(busy_wait, max(0, time_out - (time.time() - start)))
                 frame = self.method.get_frame(busy_wait=busy_wait)
+                hwnd_window = getattr(self.method, 'hwnd_window', None)
+                accepts_frame = getattr(hwnd_window, 'accepts_task_frame', None)
+                if frame is not None and accepts_frame is not None and not accepts_frame(frame.shape[1], frame.shape[0]):
+                    frame = None
                 if frame is not None:
                     height, width = frame.shape[:2]
                     if height <= 0 or width <= 0:
@@ -819,6 +812,27 @@ class TaskExecutor:
         if not is_trigger_task and self.interaction is not None:
             self.interaction.on_run()
 
+    def _exit_game_after_task(self, task):
+        # The task must stay enabled while the game menu still needs frames and input.
+        self.check_enabled()
+        interval = task.sleep_check_interval
+        task.sleep_check_interval = -1
+        try:
+            launcher = self.get_task_by_class_name(self.config['exit_game_task'])
+            if launcher is None:
+                raise RuntimeError('Game exit handler is unavailable')
+            alert_info('任务已结束，正在从游戏菜单退出。')
+            launcher.exit_game()
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception as error:
+            message = f'游戏正常退出未完成：{error}'
+            logger.error(message, error)
+            task.info_set('Warning', message)
+            alert_error(message, tray=True)
+        finally:
+            task.sleep_check_interval = interval
+
     def execute(self):
         logger.info(f"start execute")
         while not self.exit_event.is_set():
@@ -865,17 +879,16 @@ class TaskExecutor:
                         logger.debug(f'start running onetime_task {task.name}')
                         task.run()
                         logger.debug(f'end running onetime_task {task.name}')
+                        exit_after = task.enabled and (task.exit_after_task or task.config.get('Exit After Task'))
+                        if exit_after:
+                            self._exit_game_after_task(task)
                     finally:
                         prevent_sleeping(False)
                     task.disable()
                     communicate.task_done.emit(task)
-                    if task.exit_after_task or task.config.get('Exit After Task'):
-                        logger.info('Successfully Executed Task, Exiting Game and App!')
-                        alert_info('Successfully Executed Task, Exiting Game and App!')
-                        time.sleep(5)
-                        self.device_manager.stop_hwnd()
-                        time.sleep(5)
+                    if exit_after:
                         communicate.quit.emit()
+                        break
             except TaskDisabledException:
                 logger.info(f"TaskDisabledException, continue {task}")
                 if not is_trigger_task:

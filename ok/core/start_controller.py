@@ -9,6 +9,7 @@ from ok.core.events import communicate
 from ok.core.notifications import alert_error, alert_info
 from ok.util.os_support import IS_WINDOWS
 from ok.util.process import is_admin, execute, parse_resize_size, WINDOWS_START_METHOD_START
+from ok.util.window import ratio_text_to_number
 
 logger = Logger.get_logger(__name__)
 
@@ -558,13 +559,12 @@ class StartController:
             not is_windows_capture
             or og.global_config.get_config('Basic Options').get('Auto Resize Game Window', True)
         )
+        if resize_to and (chosen := self.configured_resize_size()):
+            resize_to = [chosen] + [size for size in resize_to if tuple(size) != chosen]
         supported, resolution = og.executor.check_frame_and_resolution(supported_ratio, min_size, frame=frame)
+        resize_success = False
         if not supported:
-            resize_success = False
             if resize_to and is_windows_capture and auto_resize_enabled:
-                if chosen := self.configured_resize_size():
-                    # Try the size chosen in settings first.
-                    resize_to = [chosen] + [size for size in resize_to if tuple(size) != chosen]
                 resize_success = capture_method.hwnd_window.try_resize_to(resize_to)
             if not resize_success:
                 error = self.tr(
@@ -576,6 +576,12 @@ class StartController:
                 if min_size:
                     error += self.tr(', the supported min resolution is {min_size}').format(
                         min_size=f'{min_size[0]}x{min_size[1]}')
+        if ((supported or resize_success) and is_windows_capture and resize_to
+                and supported_resolution.get('adapt_to_display_changes')):
+            configure = getattr(capture_method.hwnd_window, 'configure_adaptive_resolution', None)
+            if configure is not None:
+                ratio = ratio_text_to_number(supported_ratio) if supported_ratio else None
+                configure(ratio, min_size, resize_to)
         if error and not auto_resize_enabled:
             logger.info(f'check_resolution: {error}')
             alert_info(error)

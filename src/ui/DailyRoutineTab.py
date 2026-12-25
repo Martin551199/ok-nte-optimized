@@ -214,10 +214,11 @@ class DailyRoutineTab(CustomTab):
     ACTION_BAR_HEIGHT = 72
     icon = "calendar"
 
-    def __init__(self):
+    def __init__(self, schedule_editor=None):
+        self._schedule_editor = schedule_editor
         super().__init__()
         self.setObjectName("DailyRoutineTab")
-        self.tr_name = self.tr("日常任务")
+        self.tr_name = self.tr(schedule_editor.name if schedule_editor is not None else "日常任务")
         self.rows = {}
         self.selected_task_id = None
         self.task_form = None
@@ -377,7 +378,9 @@ class DailyRoutineTab(CustomTab):
         if self._disposed:
             return
         self._cancel_drag()
-        task = self.get_task(DailyRoutineTask) if self.executor is not None else None
+        task = self._schedule_editor
+        if task is None and self.executor is not None:
+            task = self.get_task(DailyRoutineTask)
         if task is not self.task:
             self.task = task
             self._was_active = False
@@ -532,10 +535,13 @@ class DailyRoutineTab(CustomTab):
             if is_single_target and not single_run.started:
                 info = {}
             has_info = bool(info) or is_single_target or task_id == routine.current_task_key
-        description = getattr(selected, "description", "")
+        if self._schedule_editor is not None:
+            info, has_info = {}, False
+        description = ("" if routine_selected and self._schedule_editor is not None
+                       else getattr(selected, "description", ""))
         self.detail_description.setText(self.tr(description) if description else "")
         self.detail_description.setVisible(bool(description))
-        self.run_button.setVisible(not routine_selected and selected is not None)
+        self.run_button.setVisible(self._schedule_editor is None and not routine_selected and selected is not None)
         self.run_button.setEnabled(not routine_selected and self._can_start_item(selected))
         self._show_detail_page(routine_selected, info, has_info)
 
@@ -720,7 +726,8 @@ class DailyRoutineTab(CustomTab):
         return child is not None and not self._routine_is_active() and not _task_is_active(child)
 
     def can_start_batch(self):
-        return self.task is not None and any(row.enabled_check.isChecked() for row in self.rows.values())
+        return (self._schedule_editor is None and self.task is not None
+                and any(row.enabled_check.isChecked() for row in self.rows.values()))
 
     def start_batch(self):
         if self.can_start_batch():

@@ -696,6 +696,7 @@ def parse_arguments_to_map(description="main script"):
         type=str, default="0",
     )
     parser.add_argument("-e", "--exit", action="store_true", help="exit after task")
+    parser.add_argument("--schedule-profile", help="use the configuration saved for this scheduled task")
     parser.add_argument("-h", "--headless", action="store_true", help="start without ui")
     parser.add_argument(
         "-r", "--resize",

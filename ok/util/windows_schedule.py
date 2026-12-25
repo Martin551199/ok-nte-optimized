@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 import uuid
+import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from functools import wraps
 from dataclasses import dataclass, asdict
@@ -25,10 +26,15 @@ from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional, Callable
+from xml.sax.saxutils import escape
 
 from ok.util.config import Config
+from ok.util.schedule_profiles import PROFILE_ID
 
 logger = logging.getLogger(__name__)
+TASK_NAMESPACE = 'http://schemas.microsoft.com/windows/2004/02/mit/task'
+PROFILE_ARGUMENT = re.compile(r'(?:^|\s)--schedule-profile\s+([0-9a-f]{32})(?=\s|<|$)')
+EXIT_ARGUMENT = re.compile(r'(?:^|\s)(?:-e|--exit)(?=\s|<|$)')
 
 
 def scheduler_com_operation(method):
@@ -84,6 +90,15 @@ class ScheduleTaskInfo:
     def to_dict(self):
         """转换为字典"""
         return asdict(self)
+
+    @property
+    def profile_id(self):
+        match = PROFILE_ARGUMENT.search(self.actions or '') or PROFILE_ARGUMENT.search(self.xml_config or '')
+        return match.group(1) if match else None
+
+    @property
+    def exits_after_run(self):
+        return bool(EXIT_ARGUMENT.search(self.actions or '') or EXIT_ARGUMENT.search(self.xml_config or ''))
 
 
 def normalize_trigger_type(raw_type: str) -> TriggerType:
@@ -401,7 +416,7 @@ class WindowsScheduleManager:
             except Exception as e:
                 logger.error(f"Error in update callback: {e}")
 
-    def query_all_tasks(self, force_sync: bool = False) -> List[ScheduleTaskInfo]:
+    def query_all_tasks(self, force_sync: bool = False, *, persist=True) -> List[ScheduleTaskInfo]:
         """
         查询所有计划任务
 
@@ -427,9 +442,10 @@ class WindowsScheduleManager:
                 return self.cache.get_all()
 
             # 更新缓存
-            self.cache.clear()
-            for task_info in tasks:
-                self.cache.add_or_update(task_info)
+            if persist:
+                with self.cache.lock:
+                    self.cache.cache = {self.cache._cache_key(task): task for task in tasks}
+                    self.cache.save_cache()
 
             return tasks
 
@@ -493,13 +509,13 @@ class WindowsScheduleManager:
             enabled = com_task.Enabled
             state = (
                 com_task.State
-            )  # 0=Unknown, 1=Disabled, 2=Queued, 3=Running, 4=Ready
+            )  # 0=Unknown, 1=Disabled, 2=Queued, 3=Ready, 4=Running
             state_map = {
                 0: "Unknown",
                 1: "Disabled",
                 2: "Running",
-                3: "Running",
-                4: "Ready",
+                3: "Ready",
+                4: "Running",
             }
 
             # 提取触发器信息
@@ -844,7 +860,7 @@ class WindowsScheduleManager:
                     auto_exit: bool = True, enabled: bool = True,
                     description: str = "", interval_days: int = 0,
                     interval_hours: int = 0,
-                    task_identifier: Optional[str] = None) -> bool:
+                    task_identifier: Optional[str] = None, profile_id: Optional[str] = None) -> bool:
         """
         创建计划任务
 
@@ -888,13 +904,13 @@ class WindowsScheduleManager:
                         scheduler_task_name, task_index, trigger_type, timeout_hours,
                         start_hour, start_minute, auto_exit, enabled,
                         description_with_meta, task_path, interval_days, interval_hours,
-                        task_identifier)
+                        task_identifier, profile_id)
                 else:
                     success = self._create_task_via_schtasks(
                         scheduler_task_name, task_index, trigger_type, enabled,
                         task_path, timeout_hours, start_hour, start_minute,
                         auto_exit, interval_days, interval_hours,
-                        description_with_meta, task_identifier)
+                        description_with_meta, task_identifier, profile_id)
 
                 if success:
                     # 更新缓存
@@ -909,6 +925,8 @@ class WindowsScheduleManager:
                         interval_days=interval_days,
                         interval_hours=interval_hours,
                         task_identifier=task_identifier,
+                        actions=' '.join(flag for flag in (f"--schedule-profile {profile_id}" if profile_id else '',
+                                                           '-e' if auto_exit else '') if flag),
                     )
                     self.cache.add_or_update(task_info)
                     self._notify_update(task_info)
@@ -960,7 +978,7 @@ class WindowsScheduleManager:
                              auto_exit: bool, enabled: bool, description: str,
                              task_path: str, interval_days: int = 0,
                              interval_hours: int = 0,
-                             task_identifier: Optional[str] = None) -> bool:
+                             task_identifier: Optional[str] = None, profile_id: Optional[str] = None) -> bool:
         """通过 COM API 创建任务"""
         try:
             import win32com.client
@@ -971,13 +989,13 @@ class WindowsScheduleManager:
                 return self._create_task_via_schtasks(
                     task_name, task_index, trigger_type, enabled, task_path,
                     timeout_hours, start_hour, start_minute, auto_exit,
-                    interval_days, interval_hours, description, task_identifier)
+                    interval_days, interval_hours, description, task_identifier, profile_id)
 
             # 生成 XML 配置
             xml_config = self._generate_task_xml(
                 task_name, task_index, trigger_type, timeout_hours,
                 description, start_hour, start_minute, auto_exit,
-                interval_days, interval_hours, task_identifier)
+                interval_days, interval_hours, task_identifier, profile_id)
 
             # 确保已连接
             self.SCHEDULE_SERVICE.Connect()
@@ -1014,7 +1032,7 @@ class WindowsScheduleManager:
             return self._create_task_via_schtasks(
                 task_name, task_index, trigger_type, enabled,
                 task_path, timeout_hours, start_hour, start_minute,
-                auto_exit, interval_days, interval_hours)
+                auto_exit, interval_days, interval_hours, description, task_identifier, profile_id)
 
     def _create_task_via_schtasks(self, task_name: str, task_index: int,
                                   trigger_type: TriggerType, enabled: bool,
@@ -1024,13 +1042,13 @@ class WindowsScheduleManager:
                                   interval_days: int = 0,
                                   interval_hours: int = 0,
                                   description: str = "",
-                                  task_identifier: Optional[str] = None) -> bool:
+                                  task_identifier: Optional[str] = None, profile_id: Optional[str] = None) -> bool:
         """通过 schtasks 命令创建任务（降级方案）"""
         try:
             xml_config = self._generate_task_xml(
                 task_name, task_index, trigger_type, timeout_hours,
                 description, start_hour, start_minute, auto_exit,
-                interval_days, interval_hours, task_identifier)
+                interval_days, interval_hours, task_identifier, profile_id)
             xml_file: Optional[Path] = None
 
             try:
@@ -1066,6 +1084,97 @@ class WindowsScheduleManager:
         except Exception as e:
             logger.error(f"schtasks create failed: {e}")
             return False
+
+    @scheduler_com_operation
+    def run_task(self, task_path):
+        """Ask Windows to run the actual registered task, with its normal action and settings."""
+        if not self._is_own_task_path(task_path):
+            raise ValueError("只能运行当前应用的计划任务。")
+        tasks = self._query_tasks_via_com() if self.is_com_available() else self._query_tasks_via_schtasks()
+        target = next((item for item in tasks if item.path == task_path), None)
+        if target is None or not target.enabled:
+            raise ValueError("计划任务不存在或尚未启用。")
+        if any(not item.read_only and item.status == TaskStatus.RUNNING.value for item in tasks):
+            raise ValueError("已有计划任务正在运行。")
+        if self.is_com_available():
+            registered = self.SCHEDULE_FOLDER.GetTask(task_path.rsplit('\\', 1)[-1])
+            if not registered.Definition.Settings.AllowDemandStart:
+                raise ValueError("Windows 未允许手动运行此计划。")
+            registered.Run('')
+        else:
+            subprocess.run(['schtasks', '/Run', '/TN', task_path], capture_output=True, check=True, timeout=10)
+
+    def _update_registered_task(self, task_path, update):
+        """Update a definition in place so its path, principal and untouched conditions survive."""
+        if not self._is_own_task_path(task_path):
+            raise ValueError("只能编辑当前应用的计划任务。")
+        name = task_path.rsplit('\\', 1)[-1]
+        if self.is_com_available():
+            registered = self.SCHEDULE_FOLDER.GetTask(name)
+            if registered.State in (2, 4):
+                raise ValueError("请在计划运行结束后保存修改。")
+            raw_xml = registered.Xml
+        else:
+            result = subprocess.run(['schtasks', '/Query', '/TN', task_path, '/XML'],
+                                    capture_output=True, text=True, check=True, timeout=10)
+            raw_xml = result.stdout.strip()
+        task = ET.fromstring(raw_xml)
+        update(task)
+        ET.register_namespace('', TASK_NAMESPACE)
+        xml = ET.tostring(task, encoding='unicode')
+        if self.is_com_available():
+            self.SCHEDULE_FOLDER.RegisterTask(name, xml, 4 | 32, None, None, 0)
+        else:
+            path = None
+            try:
+                with tempfile.NamedTemporaryFile(mode='w', encoding='utf-16', suffix='.xml', delete=False) as file:
+                    path = Path(file.name)
+                    file.write(xml)
+                subprocess.run(['schtasks', '/Create', '/TN', task_path, '/XML', str(path), '/F'],
+                               capture_output=True, check=True, timeout=10)
+            finally:
+                if path is not None:
+                    path.unlink(missing_ok=True)
+
+    @scheduler_com_operation
+    def set_task_profile(self, task_path, profile_id, *, inherit_exit=False):
+        if not PROFILE_ID.fullmatch(profile_id or ''):
+            raise ValueError('Invalid schedule profile identifier')
+
+        def update(task):
+            arguments = task.find(f'{{{TASK_NAMESPACE}}}Actions/{{{TASK_NAMESPACE}}}Exec/{{{TASK_NAMESPACE}}}Arguments')
+            if arguments is None or not extract_task_target(arguments.text):
+                raise ValueError('此计划的启动动作不支持任务列表配置。')
+            arguments.text = PROFILE_ARGUMENT.sub('', arguments.text or '') + f' --schedule-profile {profile_id}'
+            if inherit_exit and not EXIT_ARGUMENT.search(arguments.text):
+                arguments.text += ' -e'
+
+        self._update_registered_task(task_path, update)
+
+    @scheduler_com_operation
+    def edit_task_timing(self, task_path, trigger, timeout, hour, minute, auto_exit, days, hours):
+        prospective = ET.fromstring(self._generate_task_xml('', 1, trigger, timeout,
+                                                            start_hour=hour, start_minute=minute,
+                                                            interval_days=days, interval_hours=hours))
+        ns = {'task': TASK_NAMESPACE}
+
+        def update(task):
+            triggers = task.find('task:Triggers', ns)
+            if triggers is None:
+                raise ValueError('找不到现有计划的触发条件。')
+            triggers[:] = list(prospective.find('task:Triggers', ns))
+            settings = task.find('task:Settings', ns)
+            limit = settings.find('task:ExecutionTimeLimit', ns)
+            if limit is None:
+                limit = ET.SubElement(settings, f'{{{TASK_NAMESPACE}}}ExecutionTimeLimit')
+            limit.text = f'PT{timeout}H' if timeout else 'PT0S'
+            arguments = task.find('task:Actions/task:Exec/task:Arguments', ns)
+            if arguments is None:
+                raise ValueError('找不到现有计划的启动动作。')
+            value = EXIT_ARGUMENT.sub('', arguments.text or '')
+            arguments.text = value + (' -e' if auto_exit else '')
+
+        self._update_registered_task(task_path, update)
 
     def delete_task(self, task_name: str) -> bool:
         """删除计划任务"""
@@ -1174,7 +1283,7 @@ class WindowsScheduleManager:
                            description: str = "", start_hour: int = 9,
                            start_minute: int = 0, auto_exit: bool = True,
                            interval_days: int = 0, interval_hours: int = 0,
-                           task_identifier: Optional[str] = None) -> str:
+                           task_identifier: Optional[str] = None, profile_id: Optional[str] = None) -> str:
         """
         生成任务 XML 配置
 
@@ -1197,6 +1306,10 @@ class WindowsScheduleManager:
             cmd_args = f"-t {task_identifier}"
         else:
             cmd_args = f"-t {task_index}"
+        if profile_id:
+            if not PROFILE_ID.fullmatch(profile_id):
+                raise ValueError("Invalid schedule profile identifier")
+            cmd_args += f" --schedule-profile {profile_id}"
         if auto_exit:
             cmd_args += " -e"
 
@@ -1235,14 +1348,14 @@ class WindowsScheduleManager:
   <RegistrationInfo>
     <Date>2024-01-01T00:00:00</Date>
     <Author>ok-script</Author>
-    <Description>{description}</Description>
+    <Description>{escape(description)}</Description>
   </RegistrationInfo>
   <Triggers>
     {trigger_xml}
   </Triggers>
   <Principals>
     <Principal id="Author">
-      <UserId>{current_user}</UserId>
+      <UserId>{escape(current_user)}</UserId>
       <LogonType>InteractiveToken</LogonType>
       <RunLevel>HighestAvailable</RunLevel>
     </Principal>
@@ -1250,7 +1363,7 @@ class WindowsScheduleManager:
   <Settings>
     <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>true</StopIfGoingOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <AllowHardTerminate>true</AllowHardTerminate>
     <StartWhenAvailable>true</StartWhenAvailable>
     <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
@@ -1262,9 +1375,9 @@ class WindowsScheduleManager:
   </Settings>
   <Actions Context="Author">
     <Exec>
-            <Command>{python_exe}</Command>
-      <Arguments>main.py {cmd_args}</Arguments>
-      <WorkingDirectory>{working_directory}</WorkingDirectory>
+      <Command>{escape(python_exe)}</Command>
+      <Arguments>main.py {escape(cmd_args)}</Arguments>
+      <WorkingDirectory>{escape(working_directory)}</WorkingDirectory>
     </Exec>
   </Actions>
 </Task>"""

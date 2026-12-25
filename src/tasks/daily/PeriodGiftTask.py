@@ -24,7 +24,7 @@ class PeriodGiftTask(NTEOneTimeTask, BaseNTETask):
     PAGE_TITLE = (0.802, 0.130, 0.990, 0.228)
     CARDS = (0.549, 0.556, 0.974, 0.894)
     REWARD_TITLE = (0.415, 0.2, 0.585, 0.44)
-    REWARD_HINT = (0.290, 0.80, 0.71, 0.96)
+    REWARD_HINT = (0.18, 0.65, 0.82, 0.99)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -102,6 +102,16 @@ class PeriodGiftTask(NTEOneTimeTask, BaseNTETask):
                     return "claimed"
         return None
 
+    def _dismiss_reward(self):
+        hints = self.ocr(*self.REWARD_HINT, match=DISMISS)
+        if hints:
+            self.operate_click(hints[0], after_sleep=0.4)
+        elif self.find_one(Labels.reward_popup, box=self.box_of_screen(*self.REWARD_TITLE)):
+            self.send_key("esc", after_sleep=0.4)
+        return self.wait_until(
+            lambda: not self._reward_popup() and self._on_gift_page(), time_out=6, settle_time=0.3,
+        )
+
     def _leave_events(self):
         self.wait_until(
             self.is_in_team,
@@ -130,10 +140,8 @@ class PeriodGiftTask(NTEOneTimeTask, BaseNTETask):
                 raise WaitFailedException("点击「可领取」后没有出现奖励或已领取状态。")
             claimed += 1
             self.info_set("已领取", claimed)
-            if state == "popup":
-                self.operate_click(0.50, 0.90, after_sleep=0.45)
-                if not self.wait_until(self._on_gift_page, time_out=6, settle_time=0.3):
-                    raise WaitFailedException("已领取奖励，但获得弹窗没有关闭。")
+            if state == "popup" and not self._dismiss_reward():
+                raise WaitFailedException("已领取奖励，但获得弹窗没有关闭。")
 
         self.log_info(f"环期赠礼已领取 {claimed} 项。" if claimed else "环期赠礼没有可领取的奖励。")
         self._leave_events()

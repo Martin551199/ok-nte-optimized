@@ -11,7 +11,7 @@ from ok.core.notifications import alert_info
 from ok.util.GlobalConfig import basic_options
 from ok.util.logger import Logger
 from ok.util.window import (show_title_bar, hide_title_bar, set_window_style, get_window_bounds, resize_window,
-                            is_foreground_window, find_hwnd)
+                            is_foreground_window, find_hwnd, resolution_matches)
 
 from ok.device.capture_methods.base import BaseWindowsCaptureMethod
 from ok.device.capture_methods.bitblt_utils import get_crop_point
@@ -23,6 +23,7 @@ ENFORCE_SETTLE_TIME = 1  # a wrong frame size must last this long before resizin
 ENFORCE_MIN_INTERVAL = 2  # first interval between resizes, doubled after each one
 ENFORCE_MAX_INTERVAL = 60
 ENFORCE_STABLE_TIME = 30  # size held this long after a resize: back to the first interval
+DISPLAY_SETTLE_TIME = 1.5
 
 # Back off repeated background mute polls only. Unmute can be a one-off
 # request when the user changes settings or closes the app.
@@ -78,7 +79,13 @@ class HwndWindow:
         self.top_hwnd_class = top_hwnd_class
         self.pos_valid = False
         self._hwnd_title = ""
-        self.monitors_bounds = get_monitors_bounds()
+        self.monitors_bounds = ()
+        self._position_invalid_since = None
+        self._window_position_was_valid = False
+        self._resize_lock = threading.Lock()
+        self._adaptive_resolution = None
+        self._adaptive_mismatch_since = None
+        self._adaptive_next_resize = 0
         # Size requested with --resize, kept in force by check_enforced_size (see enforce_size).
         self._enforced_size = None
         self._enforce_mismatch_since = 0
@@ -191,49 +198,50 @@ class HwndWindow:
         return False
 
     def try_resize_to(self, resize_to, force=False):
-        """Resize the client area to the first size in ``resize_to`` that fits the screen.
-
-        A size fits when the window, with its title bar and border, fits the screen. When no size
-        fits that way, the window is made borderless for the first size the screen can hold.
-
-        ``force`` ignores the "Auto Resize Game Window" option, for explicit requests
-        such as the ``--resize`` command line argument.
-        """
+        """Fit the first usable client size on the monitor that owns the game window."""
         if not force and not self.global_config.get_config('Basic Options').get('Auto Resize Game Window'):
             return False
-        if not (self.hwnd and self.window_width > 0):
+        with self._resize_lock:
+            hwnd = self.hwnd
+            if not hwnd or self.window_width <= 0 or win32gui.IsIconic(hwnd):
+                return False
+            monitor = win32api.GetMonitorInfo(win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST))
+            work, screen = monitor['Work'], monitor['Monitor']
+            candidates = [size for size in resize_to if fits_bounds(*size, screen)]
+            if not candidates:
+                logger.warning(f'No requested client size {resize_to} fits {monitor["Device"]} {screen}')
+                return False
+            if win32gui.GetWindowPlacement(hwnd)[1] == win32con.SW_SHOWMAXIMIZED:
+                win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+            self._show_window_frame()
+            _, _, outer_width, outer_height, width, height, scaling = get_window_bounds(hwnd)
+            border = max(0, outer_width - width)
+            title_height = max(0, outer_height - height)
+            for target_width, target_height in candidates:
+                framed_width, framed_height = target_width + border, target_height + title_height
+                if fits_bounds(framed_width, framed_height, work):
+                    success = self._resize_window(hwnd, framed_width, framed_height, work)
+                else:
+                    if not self._hide_window_frame():
+                        continue
+                    _, _, outer_width, outer_height, width, height, _ = get_window_bounds(hwnd)
+                    borderless_width = target_width + max(0, outer_width - width)
+                    borderless_height = target_height + max(0, outer_height - height)
+                    success = (fits_bounds(borderless_width, borderless_height, screen)
+                               and self._resize_window(hwnd, borderless_width, borderless_height, screen))
+                    if not success or (self.client_width, self.client_height) != (target_width, target_height):
+                        self._show_window_frame()
+                if success and (self.client_width, self.client_height) == (target_width, target_height):
+                    logger.info(f'Resized game client to {target_width}x{target_height} on '
+                                f'{monitor["Device"]} {screen}, DPI scale {scaling:.0%}')
+                    return True
+            logger.warning(f'Game window did not accept any size in {candidates}')
             return False
-        self._show_window_frame()
-        screen_width = win32api.GetSystemMetrics(0)
-        screen_height = win32api.GetSystemMetrics(1)
-        x, y, window_width, window_height, width, height, scaling = get_window_bounds(self.hwnd)
-        title_height = window_height - height
-        border = window_width - width
-        logger.info(f'try_resize_to {x, y, window_width, window_height, width, height, scaling} ')
-        for resolution in resize_to:
-            if screen_width >= border + resolution[0] and screen_height >= title_height + resolution[1]:
-                return self._resize_window(resolution[0] + border, resolution[1] + title_height)
-        sizes = ', '.join(f'{w}x{h}' for w, h in resize_to)
-        for resolution in resize_to:
-            if screen_width >= resolution[0] and screen_height >= resolution[1]:
-                logger.info(f'{resolution[0]}x{resolution[1]} with the {border}x{title_height} window frame does not '
-                            f'fit the {screen_width}x{screen_height} screen, hiding the title bar')
-                if not self._hide_window_frame():
-                    return False
-                x, y, window_width, window_height, width, height, scaling = get_window_bounds(self.hwnd)
-                return self._resize_window(resolution[0] + window_width - width,
-                                           resolution[1] + window_height - height)
-        logger.warning(f'try_resize_to: none of {sizes} fits the {screen_width}x{screen_height} screen')
-        return False
 
-    def _resize_window(self, window_width, window_height):
-        resize_window(self.hwnd, window_width, window_height)
+    def _resize_window(self, hwnd, window_width, window_height, bounds):
+        resized = resize_window(hwnd, window_width, window_height, bounds)
         self.do_update_window_size()
-        if self.window_height == window_height and self.window_width == window_width:
-            logger.info(f'resize hwnd success to {self.width}x{self.height}')
-            return True
-        logger.error(f'resize hwnd failed: {self.width}x{self.height}')
-        return False
+        return resized and self.hwnd == hwnd
 
     def _hide_window_frame(self):
         previous = hide_title_bar(self.hwnd)
@@ -271,6 +279,43 @@ class HwndWindow:
         self._frame_size = (int(width), int(height))
         self._frame_size_time = time.time() if now is None else now
 
+    def configure_adaptive_resolution(self, ratio, min_size, sizes):
+        self._adaptive_resolution = (ratio, min_size, tuple(sizes))
+
+    def accepts_task_frame(self, width, height):
+        policy = self._adaptive_resolution
+        if policy is None or not self.auto_resize_enabled():
+            return True
+        return self.pos_valid and resolution_matches(width, height, *policy[:2])
+
+    def auto_resize_enabled(self):
+        return self.global_config.get_config('Basic Options').get('Auto Resize Game Window', True)
+
+    def check_adaptive_resolution(self, now=None):
+        policy = self._adaptive_resolution
+        if policy is None:
+            return False
+        ratio, min_size, sizes = policy
+        now = time.monotonic() if now is None else now
+        frame = self._frame_size
+        needs_resize = (
+            self.hwnd and self.exists and not win32gui.IsIconic(self.hwnd) and self.auto_resize_enabled()
+            and frame is not None and 0 < time.time() - self._frame_size_time < 5
+            and not resolution_matches(*frame, ratio, min_size)
+            and not resolution_matches(self.client_width, self.client_height, ratio, min_size)
+        )
+        if not needs_resize:
+            self._adaptive_mismatch_since = None
+            return False
+        if self._adaptive_mismatch_since is None:
+            self._adaptive_mismatch_since = now
+            return False
+        if now - self._adaptive_mismatch_since < ENFORCE_SETTLE_TIME or now < self._adaptive_next_resize:
+            return False
+        self._adaptive_next_resize = now + 5
+        logger.info(f'Game capture changed to {frame[0]}x{frame[1]}, adapting window to the current display')
+        return self.try_resize_to(sizes)
+
     def check_enforced_size(self, now=None):
         """Resize back to the enforced size when captured frames have the wrong size.
 
@@ -285,7 +330,7 @@ class HwndWindow:
         if size is None:
             return False
         now = time.time() if now is None else now
-        if not self.hwnd or not self.exists or self.window_width <= 0:
+        if not self.hwnd or not self.exists or self.window_width <= 0 or win32gui.IsIconic(self.hwnd):
             self._enforce_mismatch_since = 0
             return False
         frame_size = self._frame_size
@@ -320,6 +365,11 @@ class HwndWindow:
             self.exe_names = [exe_name]
         else:
             self.exe_names = exe_name
+        if self.hwnd_class != hwnd_class:
+            self._adaptive_resolution = None
+            self._frame_size = None
+            self._position_invalid_since = None
+            self._window_position_was_valid = False
         self.hwnd_class = hwnd_class
         self.top_hwnd_class = top_hwnd_class
         self.update_frame_size(frame_width, frame_height)
@@ -340,7 +390,8 @@ class HwndWindow:
             while not self.app_exit_event.is_set() and not self.stop_event.is_set():
                 self.do_update_window_size()
                 try:
-                    self.check_enforced_size()
+                    if not self.check_enforced_size():
+                        self.check_adaptive_resolution()
                 except Exception as error:
                     logger.error(f'check_enforced_size exception: {error}')
                 time.sleep(0.2)
@@ -380,8 +431,36 @@ class HwndWindow:
             self.real_y_offset,
             self.real_width,
             self.real_height,
+            self.scaling,
             hwnds,
         )
+
+    def _update_screen_position(self, x, y, width, height, minimized):
+        bounds = get_monitors_bounds()
+        if bounds != self.monitors_bounds:
+            logger.info(f'Active display bounds changed: {self.monitors_bounds} -> {bounds}')
+            self.monitors_bounds = bounds
+            self._position_invalid_since = None
+        self.pos_valid = not minimized and check_pos(x, y, width, height, bounds)
+        if self.pos_valid:
+            self._position_invalid_since = None
+            self._window_position_was_valid = True
+            return
+        if not self._window_position_was_valid:
+            return
+        now = time.monotonic()
+        if self._position_invalid_since is None:
+            self._position_invalid_since = now
+            return
+        # Lid and monitor changes can briefly expose stale window geometry.
+        if now - self._position_invalid_since < DISPLAY_SETTLE_TIME:
+            return
+        self._window_position_was_valid = False
+        manager = self.device_manager
+        if isinstance(manager.capture_method, BaseWindowsCaptureMethod) and manager.executor and manager.executor.pause():
+            logger.warning(f'Game window minimized or outside active displays: {(x, y, width, height)}, {bounds}')
+            communicate.notification.emit('Paused because game window is minimized or out of screen!',
+                                          None, True, True, "start", None, None)
 
     def do_update_window_size(self):
         if self.device_manager and getattr(self.device_manager, 'capture_method', None):
@@ -407,6 +486,8 @@ class HwndWindow:
                 self.hwnd = find_hwnd_res
                 self.exe_full_path = exe_full_path
                 self._hwnd_title = ""
+                self._position_invalid_since = None
+                self._window_position_was_valid = False
                 logger.info(
                     f'do_update_window_size hwnd changed from {old_hwnd} to {self.hwnd} top {hwnds[0][0] if hwnds else self.hwnd} {self.exe_full_path} {win32gui.GetClassName(self.hwnd)} real:{real_x_offset},{real_y_offset},{real_width},{real_height}')
                 changed = True
@@ -428,10 +509,12 @@ class HwndWindow:
                         self.top_offset_y = top_hwnd_info[5] - bg_hwnd_info[5]
 
             exists = self.hwnd > 0
+            minimized = False
             if self.hwnd > 0:
                 exists = win32gui.IsWindow(self.hwnd)
                 if exists:
                     visible = self.is_foreground()
+                    minimized = bool(win32gui.IsIconic(self.hwnd))
                     x, y, window_width, window_height, width, height, scaling = get_window_bounds(
                         self.hwnd)
                     client_width, client_height = width, height
@@ -440,16 +523,7 @@ class HwndWindow:
                         if window_ratio < self.frame_aspect_ratio:
                             cropped_window_height = int(width / self.frame_aspect_ratio)
                             height = cropped_window_height
-                    pos_valid = check_pos(x, y, width, height, self.monitors_bounds)
-                    if isinstance(self.device_manager.capture_method,
-                                  BaseWindowsCaptureMethod) and not pos_valid and pos_valid != self.pos_valid and self.device_manager.executor is not None:
-                        if self.device_manager.executor.pause():
-                            logger.error(f'og.executor.pause pos_invalid: {x, y, width, height}')
-                            communicate.notification.emit('Paused because game window is minimized or out of screen!',
-                                                          None,
-                                                          True, True, "start", None, None)
-                    if pos_valid != self.pos_valid:
-                        self.pos_valid = pos_valid
+                    self._update_screen_position(x, y, width, height, minimized)
                 else:
                     if self.global_config.get_config('Basic Options').get(
                             'Exit App when Game Exits') and self.device_manager.executor is not None and self.device_manager.executor.pause():
@@ -458,6 +532,7 @@ class HwndWindow:
                     else:
                         communicate.notification.emit('Game Exited', None, True, True, None, None, None)
                     self.hwnd = 0
+                    self.pos_valid = False
                     visible = False
                 if visible != self.visible:
                     self.visible = visible
@@ -472,7 +547,7 @@ class HwndWindow:
                 if (window_width != self.window_width or window_height != self.window_height or
                     client_width != self.client_width or client_height != self.client_height or
                     x != self.x or y != self.y or width != self.width or height != self.height or scaling != self.scaling) and (
-                        (x >= -1 and y >= -1) or self.visible):
+                        not minimized and client_width > 0 and client_height > 0):
                     self.x, self.y = x, y
                     self.window_width, self.window_height = window_width, window_height
                     self.client_width, self.client_height = client_width, client_height
@@ -491,7 +566,7 @@ class HwndWindow:
                         device['resolution'] = f"{width}x{height}"
                         communicate.adb_devices.emit(True)
                     logger.info(
-                        f"do_update_window_size changed,visible:{self.visible},exists:{self.exists} x:{self.x} y:{self.y} window:{self.width}x{self.height} self.window:{self.window_width}x{self.window_height} real:{self.real_width}x{self.real_height}")
+                        f"do_update_window_size changed,visible:{self.visible},exists:{self.exists} x:{self.x} y:{self.y} window:{self.width}x{self.height} self.window:{self.window_width}x{self.window_height} real:{self.real_width}x{self.real_height} scale:{self.scaling:.0%}")
                     capture_x, capture_y = self.get_capture_origin()
                     communicate.window.emit(self.visible, capture_x, capture_y,
                                             self.window_width, self.window_height,
@@ -534,34 +609,37 @@ class HwndWindow:
 
 
 def check_pos(x, y, width, height, monitors_bounds):
-    return width >= 0 and height >= 0 and is_window_in_screen_bounds(x, y, width, height, monitors_bounds)
-
+    return width > 0 and height > 0 and is_window_in_screen_bounds(x, y, width, height, monitors_bounds)
 
 
 def get_monitors_bounds():
-    monitors_bounds = []
-    monitors = win32api.EnumDisplayMonitors()
-    for monitor in monitors:
-        monitor_info = win32api.GetMonitorInfo(monitor[0])
-        monitor_rect = monitor_info['Monitor']
-        monitors_bounds.append(monitor_rect)
-    return monitors_bounds
+    return tuple(sorted(rect for _, _, rect in win32api.EnumDisplayMonitors()))
 
+
+def fits_bounds(width, height, bounds):
+    left, top, right, bottom = bounds
+    return width <= right - left and height <= bottom - top
 
 
 def is_window_in_screen_bounds(window_left, window_top, window_width, window_height, monitors_bounds):
     window_right, window_bottom = window_left + window_width, window_top + window_height
-
-    for monitor_rect in monitors_bounds:
-        monitor_left, monitor_top, monitor_right, monitor_bottom = monitor_rect
-
-        # Allow a 20 pixel boundary tolerance for maximized windows which often leak outside monitor bounds by 8-13 pixels.
-        if (window_left >= monitor_left - 20 and window_top >= monitor_top - 20 and
-                window_right <= monitor_right + 20 and window_bottom <= monitor_bottom + 20):
-            return True
-
-    return False
-
+    # Allow a small border overhang and cover the whole viewport across adjacent displays.
+    monitors = [(l - 20, t - 20, r + 20, b + 20) for l, t, r, b in monitors_bounds]
+    cuts = {window_top, window_bottom}
+    cuts.update(y for _, top, _, bottom in monitors for y in (top, bottom) if window_top < y < window_bottom)
+    rows = sorted(cuts)
+    for top, bottom in zip(rows, rows[1:]):
+        intervals = sorted((left, right) for left, t, right, b in monitors if t <= top and b >= bottom)
+        covered = window_left
+        for left, right in intervals:
+            if left > covered:
+                break
+            covered = max(covered, right)
+            if covered >= window_right:
+                break
+        if covered < window_right:
+            return False
+    return True
 
 
 def get_mute_state(hwnd):

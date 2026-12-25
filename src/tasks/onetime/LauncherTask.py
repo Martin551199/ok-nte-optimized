@@ -8,7 +8,7 @@ import win32con
 import win32gui
 import win32process
 import win32ts
-from ok import FinishedException, TaskDisabledException, og
+from ok import Box, FinishedException, TaskDisabledException, og
 from ok.util.process import execute, is_admin
 
 from src import GAME_EXE, LAUNCHER_EXE
@@ -94,6 +94,83 @@ class LauncherTask(BaseNTETask):
                 return True
         return False
 
+    def exit_game(self):
+        """Leave the current game through the phone menu and wait for that client's shutdown."""
+        if self.is_browser() or self.is_adb():
+            raise RuntimeError("当前设备不支持 Windows 游戏菜单退出")
+        hwnd = self.hwnd.hwnd if self.hwnd else 0
+        if not hwnd or not win32gui.IsWindow(hwnd):
+            if not self._find_process(GAME_EXE):
+                self.log_info("游戏已经退出")
+                return
+            raise RuntimeError("游戏仍在运行，未找到可操作的游戏窗口")
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+        game = psutil.Process(pid)
+        if game.name().lower() != GAME_EXE.lower() or not self.scene.game_capture_ready():
+            raise RuntimeError("当前捕获目标不是异环游戏窗口")
+        if not self.bring_to_front(after_sleep=0.3):
+            raise RuntimeError("无法将异环窗口切换到前台")
+
+        button = self._open_exit_dialog(hwnd)
+        self._check_exit_target(hwnd)
+        self.log_info("已核对退出提示和两个按钮，点击左侧「退出游戏」")
+        self.operate_click(button)
+        # Capture may disappear before the game finishes saving. Poll the original
+        # process independently of the executor's capture and pause state.
+        deadline = self.clock.now() + 30
+        while game.is_running():
+            if self.executor.exit_event.wait(0.2):
+                raise FinishedException()
+            if self.clock.now() >= deadline:
+                raise RuntimeError("点击「退出游戏」后等待 30 秒，游戏进程仍在运行")
+        self.scene.set_game_capture_ready(False)
+        self.scene.set_logged_in(False)
+        self.log_info("已确认异环通过游戏菜单正常退出")
+
+    def _check_exit_target(self, hwnd):
+        self.executor.check_enabled()
+        if self.executor.exit_event.is_set():
+            raise FinishedException()
+        if not self.hwnd or self.hwnd.hwnd != hwnd or not self.is_foreground():
+            raise RuntimeError("退出过程中游戏窗口发生变化")
+
+    def _open_exit_dialog(self, hwnd):
+        # A task can finish in a nested menu, in the world, or on the phone itself.
+        for _ in range(7):
+            self._check_exit_target(hwnd)
+            if self.executor.next_frame(time_out=2) is None:
+                raise RuntimeError("退出时无法获取游戏画面")
+            if self.find_one(Labels.login_setting, threshold=0.85):
+                raise RuntimeError("当前停留在游戏标题页")
+            if self.find_one(Labels.esc_option, box=Labels.box_all_esc_options, threshold=0.8):
+                self._check_exit_target(hwnd)
+                # The shared power icon opens both Exit Game and Return to Login.
+                self.operate_click(*self.pos.panels.esc.back_to_login, after_sleep=0.5)
+                button = self.wait_until(self._find_exit_game_button, time_out=5, settle_time=0.2)
+                if not button:
+                    raise RuntimeError("未识别到「退出游戏」和「返回登录」双按钮确认框")
+                return button
+            if button := self._find_exit_game_button():
+                return button
+            self._check_exit_target(hwnd)
+            self.send_key("esc", after_sleep=1.2)
+        raise RuntimeError("未能打开手机菜单，游戏仍保持运行")
+
+    def _find_exit_game_button(self):
+        words = self.ocr(0.265, 0.40, 0.735, 0.73, threshold=0.8)
+        labels = {re.sub(r"\s+", "", box.name).rstrip("?？"): box for box in words}
+        prompt = labels.get("是否确认退出游戏")
+        leave = labels.get("退出游戏")
+        login = labels.get("返回登录")
+        if not (prompt and leave and login):
+            return None
+        x, y = leave.center()
+        other_x, other_y = login.center()
+        if (x < self.width / 2 < other_x and prompt.center()[1] < y
+                and abs(y - other_y) < self.height * 0.03):
+            return leave
+        return None
+
     def do_run(self):
         self.scene.set_game_capture_ready(False)
         if self.is_browser():
@@ -119,7 +196,7 @@ class LauncherTask(BaseNTETask):
         self._prepare_launcher()
         self._capture_launcher()
         if not self._click_start_game():
-            raise TaskDisabledException("Timed out waiting for launcher to minimize")
+            raise TaskDisabledException("Timed out starting the game from the launcher")
         self._wait_for_game_and_capture()
 
     def _prepare_launcher(self):
@@ -320,25 +397,50 @@ class LauncherTask(BaseNTETask):
     def _launcher_button_state(self):
         self.next_frame()
         button = self._find_launcher_button()
-        is_ready = self._launcher_button_ready()
-        return is_ready, button
+        return button is not None and self._launcher_button_ready(button), button
 
     def _extend_timeout_for_update(self, timer, start_time):
         timer.extend(self.clock.now() - start_time)
 
     def _find_launcher_button(self):
-        to_find = [Labels.launcher_start, Labels.launcher_update]
+        to_find = (Labels.launcher_start, Labels.launcher_update)
+        threshold = 0.85
         for feature_name in to_find:
             if box := self.find_one(
                 feature_name,
                 horizontal_variance=0.1,
                 vertical_variance=0.1,
-                threshold=0.85,
+                threshold=threshold,
             ):
                 return box
 
-    def _launcher_button_ready(self):
-        box = self.box_of_screen(0.8137, 0.8678, 0.8387, 0.9022, name="launcher_button")
+        search_box = self.box_of_screen(0.66, 0.75, 1, 0.96)
+        matches = [
+            self.find_one_scaled(
+                feature_name,
+                scale_range=(0.8, 1.35),
+                threshold=threshold,
+                use_gray_scale=True,
+                box=search_box,
+            )
+            for feature_name in to_find
+        ]
+        button = max((match for match in matches if match is not None),
+                     key=lambda match: match.confidence, default=None)
+        if button is not None:
+            self.log_info_gated(f"Matched launcher button at scale {button.scale:.2f}: {button}",
+                                interval=10)
+        return button
+
+    def _launcher_button_ready(self, button):
+        # Sample the gray fill between the matched icon and the button text.
+        box = Box(
+            button.x + 1.5 * button.width,
+            button.y + 0.15 * button.height,
+            button.width,
+            0.65 * button.height,
+            name="launcher_button",
+        )
         per = self.calculate_color_percentage(launcher_btn_ready_color, box)
         self.log_info_gated(f"launcher_button color {per}", interval=10, changed=True)
         return per > 0.8

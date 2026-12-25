@@ -968,15 +968,27 @@ class OK:
         app.sync_overlay_source()
         communicate.start_success.emit()
         if task_arg:
+            profile_id = self.args.get('schedule_profile')
+            if profile_id:
+                from ok.util.schedule_profiles import ScheduleProfiles
+                try:
+                    start_task = self.get_onetime_task(task_arg)
+                    ScheduleProfiles(self.config.get('config_folder')).apply(start_task, profile_id)
+                except (OSError, ValueError) as error:
+                    logger.error(f'Cannot open scheduled task settings: {error}')
+                    communicate.quit.emit()
+                    return False
             if isinstance(task_arg, str):
                 # -t 传任务名/类名：解析为当前 onetime_tasks 中的任务实例再启动
-                start_task = self.get_onetime_task(task_arg)
+                if not profile_id:
+                    start_task = self.get_onetime_task(task_arg)
                 logger.info(f'start runtime with task name {task_arg}')
                 app.start_controller.start(start_task, exit_after=self.args.get('exit', False))
                 return True
             task_number = task_arg
             logger.info(f'start runtime with task param {task_number - 1} {self.args.get("exit", False)}')
-            app.start_controller.start(task_number - 1, exit_after=self.args.get('exit', False))
+            app.start_controller.start(start_task if profile_id else task_number - 1,
+                                       exit_after=self.args.get('exit', False))
         elif self.global_config.get_config(basic_options).get('Auto Start Game When App Starts'):
             logger.info('start runtime with Auto Start Game When App Starts')
             app.start_controller.start()

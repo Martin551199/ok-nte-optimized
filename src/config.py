@@ -171,11 +171,14 @@ config = {
     },
     "supported_resolution": {
         "ratio": "16:9",  # 支持的游戏分辨率
-        "min_size": (1920, 1080),  # 支持的最低游戏分辨率
+        "min_size": (1280, 720),  # 支持的最低游戏分辨率
+        "adapt_to_display_changes": True,
         "resize_to": [
             (3840, 2160),
             (2560, 1440),
             (1920, 1080),
+            (1600, 900),
+            (1280, 720),
         ],  # 可选, 如果非16:9自动缩放为 resize_to
     },
     "links": {  # 关于里显示的链接, 可选
@@ -234,6 +237,7 @@ config = {
         "src.globals",
         "Globals",
     ],  # 可选. 全局单例对象, 可以存放加载的模型, 使用og.my_app调用
+    "exit_game_task": "LauncherTask",
     "onetime_tasks": [  # 用户点击触发的任务
         ["src.tasks.onetime.LauncherTask", "LauncherTask"],
         ["src.tasks.daily.DailyRoutineTask", "DailyRoutineTask"],

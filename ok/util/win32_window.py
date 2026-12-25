@@ -15,10 +15,17 @@ import win32gui
 import win32process
 
 from ok.util.logger import Logger
-from ok.util.window import (DWMWA_EXTENDED_FRAME_BOUNDS, MDT_EFFECTIVE_DPI, WGC_NO_BORDER_MIN_BUILD,
+from ok.util.window import (MDT_EFFECTIVE_DPI, WGC_NO_BORDER_MIN_BUILD,
                             _match_class_name, compare_path_safe, get_player_id_from_cmdline)
 
 user32 = ctypes.WinDLL('user32', use_last_error=True)
+_monitor_dpi = ctypes.windll.shcore.GetDpiForMonitor
+_monitor_dpi.argtypes = (ctypes.wintypes.HMONITOR, ctypes.c_int,
+                         ctypes.POINTER(ctypes.c_uint), ctypes.POINTER(ctypes.c_uint))
+_window_dpi = getattr(user32, 'GetDpiForWindow', None)
+if _window_dpi is not None:
+    _window_dpi.argtypes = (ctypes.wintypes.HWND,)
+    _window_dpi.restype = ctypes.c_uint
 
 logger = Logger.get_logger("capture")
 
@@ -84,24 +91,19 @@ def get_exe_by_hwnd(hwnd):
 
 def get_window_bounds(hwnd):
     try:
-        extended_frame_bounds = ctypes.wintypes.RECT()
-        ctypes.windll.dwmapi.DwmGetWindowAttribute(
-            hwnd,
-            DWMWA_EXTENDED_FRAME_BOUNDS,
-            ctypes.byref(extended_frame_bounds),
-            ctypes.sizeof(extended_frame_bounds),
-        )
-        client_x, client_y, client_width, client_height = win32gui.GetClientRect(hwnd)
+        left, top, right, bottom = win32gui.GetClientRect(hwnd)
         window_left, window_top, window_right, window_bottom = win32gui.GetWindowRect(hwnd)
         window_width = window_right - window_left
         window_height = window_bottom - window_top
-        client_x, client_y = win32gui.ClientToScreen(hwnd, (client_x, client_y))
-        monitor = user32.MonitorFromWindow(hwnd, 2)
-
-        dpiX = ctypes.c_uint()
-        dpiY = ctypes.c_uint()
-        ctypes.windll.shcore.GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, ctypes.byref(dpiX), ctypes.byref(dpiY))
-        return client_x, client_y, window_width, window_height, client_width, client_height, dpiX.value / 96
+        client_x, client_y = win32gui.ClientToScreen(hwnd, (left, top))
+        client_right, client_bottom = win32gui.ClientToScreen(hwnd, (right, bottom))
+        monitor = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST)
+        dpi_x = ctypes.c_uint()
+        dpi_y = ctypes.c_uint()
+        if not monitor or _monitor_dpi(int(monitor), MDT_EFFECTIVE_DPI, ctypes.byref(dpi_x), ctypes.byref(dpi_y)):
+            dpi_x.value = _window_dpi(hwnd) if _window_dpi is not None else 0
+        return (client_x, client_y, window_width, window_height,
+                client_right - client_x, client_bottom - client_y, (dpi_x.value or 96) / 96)
     except Exception as e:
         logger.error(f'get_window_bounds exception', e)
         return 0, 0, 0, 0, 0, 0, 1
@@ -304,43 +306,27 @@ def hide_title_bar(hwnd):
         return None
 
 
-def resize_window(hwnd, width, height):
+def resize_window(hwnd, width, height, bounds=None):
     if not hwnd:
         logger.info("Invalid window handle provided.")
         return False
     try:
-        SWP_SHOWWINDOW = 0x0040
-        SWP_NOZORDER = 0x0004
-        SWP_NOREPOSITION = 0x0002
-        user32.SetWindowPos(hwnd, None, 0, 0, width, height, SWP_SHOWWINDOW | SWP_NOZORDER | SWP_NOREPOSITION)
-        time.sleep(0.01)
-
-        left, top, right, bottom = win32gui.GetWindowRect(hwnd)
-        window_width = right - left
-        window_height = bottom - top
-        screen_width = win32api.GetSystemMetrics(win32con.SM_CXSCREEN)
-        screen_height = win32api.GetSystemMetrics(win32con.SM_CYSCREEN)
-
-        center_x = (screen_width - window_width) // 2
-        center_y = (screen_height - window_height) // 2
-        SWP_NOSIZE = 0x0001
-
-        user32.SetWindowPos(hwnd, None, center_x, center_y, 0, 0,
-                            SWP_NOSIZE | SWP_NOZORDER | SWP_SHOWWINDOW)
-        
-        start_time = time.time()
-        while time.time() - start_time < 5:
-            n_left, n_top, n_right, n_bottom = win32gui.GetWindowRect(hwnd)
-            n_width = n_right - n_left
-            n_height = n_bottom - n_top
-            if n_width == width and n_height == height and n_left == center_x and n_top == center_y:
-                break
+        if bounds is None:
+            monitor = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST)
+            bounds = win32api.GetMonitorInfo(monitor)['Monitor']
+        left, top, right, bottom = bounds
+        x = left + max(0, (right - left - width) // 2)
+        y = top + max(0, (bottom - top - height) // 2)
+        flags = win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE
+        win32gui.SetWindowPos(hwnd, 0, x, y, width, height, flags)
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            new_left, new_top, new_right, new_bottom = win32gui.GetWindowRect(hwnd)
+            if (new_right - new_left, new_bottom - new_top) == (width, height):
+                return True
             time.sleep(0.1)
-        
-        time.sleep(0.5)
-        
-        logger.info(f"Window with handle {hwnd} resized to {width}x{height} and centered at ({center_x}, {center_y}).")
-        return True
+        logger.warning(f'Window {hwnd} did not accept {width}x{height} on display {bounds}')
+        return False
     except Exception as e:
         logger.error(f"Error resizing and centering window with handle {hwnd}: {e}")
         return False

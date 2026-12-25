@@ -11,6 +11,7 @@ from ok import (
     Box,
     CannotFindException,
     Logger,
+    TaskDisabledException,
     WaitFailedException,
     og,
     safe_get,
@@ -40,6 +41,11 @@ MSG_MAIN_DETECTION_FAILED = (
     "2. 尝试开启 Windows “自动管理应用的颜色”设置。"
 )
 MSG_WORLD_DETECTION_FAILED = "大世界检测失败: 请检查游戏内 UI 透明度是否已设置为 1.0。"
+MSG_ACCOUNT_CONFIRMATION = "游戏入口等待确认。请在游戏窗口完成登录并进入主界面，任务随后继续。"
+ACCOUNT_CONFIRMATION = re.compile(r"^(?:(?:使用其他方式)?登[录錄入]|log\s*in|sign\s*in)$", re.I)
+GAME_ENTRY = re.compile(r"^(?:[点點][击擊])?(?:进入游戏|進入遊戲|开始游戏|開始遊戲)$|^(?:enter|start)\s+game$", re.I)
+GAME_ENTRY_RETRY_DELAY = 1.0
+TRAVEL_TEXT = re.compile(r"^(?:快速\s*)?[传傳]\s*送$|^(?:fast\s+travel|teleport)$", re.I)
 MOUSE_CONTROL_WARNING_TITLE = "鼠标占用警告"
 MOUSE_CONTROL_WARNING = (
     "即将运行: {mode}\n\n"
@@ -73,6 +79,9 @@ class BaseNTETask(
         self.pos = PositionMap(self)
         self._init_char_ui_state()
         self.next_monthly_card_start: datetime | None = None
+        self._account_confirmation_pending = False
+        self._game_entry_clicked_at = None
+        self._game_entry_retried = False
         self._last_interval_action_time: dict[Any, clock.TimePoint] = {}
         self._action_interval_lock = threading.Lock()
 
@@ -541,12 +550,38 @@ class BaseNTETask(
             self.send_key_up(direction)
         return ret
 
-    def find_traval_button(self):
+    def find_traval_button(self, match=TRAVEL_TEXT):
         box = self.get_box_by_name(Labels.teleport)
         w = box.width - (box.x - self.width_of_screen(0.99))
         y = -box.width * 0.2
         box = box.copy(y_offset=y, width_offset=w, height_offset=-y)
-        return self.find_one(Labels.teleport, box=box)
+        if button := self.find_one(Labels.teleport, box=box):
+            return button
+        # The template is only the rounded end of a button. Verify the text for a wider search.
+        search = self.box_of_screen(0.62, 0.68, 0.998, 0.99, name="teleport_search")
+        button = self.find_one_scaled(
+            Labels.teleport, box=search, scale_range=(0.8, 1.3), scale_step=0.1,
+            threshold=0.85, use_gray_scale=True,
+        )
+        if button and self.find_travel_text(button, match):
+            return button
+
+    def find_travel_text(self, button, match=TRAVEL_TEXT):
+        region = Box(
+            max(0, button.x - 4 * button.height), button.y,
+            to_x=min(self.width, button.x + button.width),
+            to_y=min(self.height, button.y + button.height),
+            name="teleport_text",
+        )
+        if isinstance(match, list):
+            match = match.copy()
+        results = self.ocr(box=region, match=match, threshold=0.75)
+        if not results:
+            results = self.ocr(
+                box=region, match=match, threshold=0.75,
+                frame_processor=lambda image: iu.create_color_mask(image, text_black_color, invert=True),
+            )
+        return results[0] if results else None
 
     def open_map(self, zoom="mid"):
         self.wait_until(
@@ -669,23 +704,35 @@ class BaseNTETask(
         self.sleep(0.5)
         return self.click_traval_button(raise_if_not_found=False)
 
-    def click_traval_button(self, travel_btn=None, raise_if_not_found=True):
+    def click_traval_button(self, travel_btn=None, raise_if_not_found=True, *, match=None):
+        def find_button():
+            if match is None:
+                return self.find_traval_button()
+            button = self.find_traval_button(match)
+            return self.find_travel_text(button, match) if button else None
+
         if not isinstance(travel_btn, Box):
-            travel_btn = self.wait_until(
-                self.find_traval_button, time_out=10, raise_if_not_found=raise_if_not_found
-            )
+            travel_btn = self.wait_until(find_button, time_out=10, raise_if_not_found=raise_if_not_found)
         if not travel_btn:
             return False
-        self.sleep(0.1)
-        self.wait_until(
-            lambda: not self.find_traval_button(),
-            pre_action=lambda: self.operate_click(travel_btn, interval=2),
-            time_out=20,
-            settle_time=0.5,
-            raise_if_not_found=raise_if_not_found,
-        )
-        self.sleep(0.1)
-        return True
+
+        for attempt in range(2):
+            if attempt:
+                # Reacquire on the current frame. The map sidebar may have shifted after the first click.
+                travel_btn = self.wait_until(find_button, time_out=2)
+                if not travel_btn:
+                    break
+            self.operate_click(travel_btn, after_sleep=0.35)
+            if self.wait_until(lambda: self._travel_panel_closed(match), time_out=7, settle_time=0.45):
+                return True
+        if raise_if_not_found:
+            raise WaitFailedException("点击传送后没有离开地图或传送面板。")
+        return False
+
+    def _travel_panel_closed(self, match):
+        if self.find_one(Labels.close_button, threshold=0.8):
+            return False
+        return not self.find_traval_button(TRAVEL_TEXT if match is None else match)
 
     def openF1panel(self):
         def action():
@@ -781,6 +828,9 @@ class BaseNTETask(
         return result
 
     def ensure_main(self, esc=True, in_world=False, check_exit=False, time_out=30):
+        self._account_confirmation_pending = False
+        self._game_entry_clicked_at = None
+        self._game_entry_retried = False
         if not self.scene.logged_in():
             time_out = 600
         if not self.wait_until(
@@ -789,6 +839,9 @@ class BaseNTETask(
             raise_if_not_found=False,
             settle_time=0.25,
         ):
+            if self._account_confirmation_pending:
+                self.log_warning("等待账号登录确认超时，任务已停止。", notify=True)
+                raise TaskDisabledException(MSG_ACCOUNT_CONFIRMATION)
             msg = self.tr(MSG_MAIN_DETECTION_FAILED)
             if in_world:
                 msg += "\n" + self.tr(MSG_WORLD_DETECTION_FAILED)
@@ -875,13 +928,50 @@ class BaseNTETask(
             self.next_monthly_card_start = None
 
     def check_login(self):
-        if not self.scene.logged_in() and self.find_one(Labels.login_setting):
-            self.log_info("found login_setting, bring_to_front and click")
-            if not self.is_foreground():
-                self.bring_to_front()
-                self.sleep(2)
-            self.operate_click(0.499, 0.865, after_sleep=3)
-            return True
+        if self.scene.logged_in():
+            return False
+        if not (self.find_one(Labels.login_setting) or self.find_one_scaled(
+            Labels.login_setting, box=self.box_of_screen(0.85, 0.0, 1.0, 0.14),
+            scale_range=(0.8, 1.3), scale_step=0.1, threshold=0.87, use_gray_scale=True,
+        )):
+            if self._game_entry_clicked_at is not None and self.clock.now() - self._game_entry_clicked_at >= 30:
+                self._account_confirmation_pending = True
+                self.log_warning_gated(MSG_ACCOUNT_CONFIRMATION, interval=120, notify=True)
+            if self._account_confirmation_pending or self._game_entry_clicked_at is not None:
+                self.sleep(0.7)
+                return True
+            return False
+
+        # Read only the lower button area, below the account details.
+        labels = [(box, re.sub(r"\s+(?=[\u4e00-\u9fff])", "", box.name))
+                  for box in self.ocr(0.24, 0.56, 0.76, 0.95, threshold=0.75, log=False)]
+        if any(ACCOUNT_CONFIRMATION.fullmatch(text) for _, text in labels):
+            self._account_confirmation_pending = True
+            self.log_warning_gated(MSG_ACCOUNT_CONFIRMATION, interval=120, notify=True)
+        elif not self._account_confirmation_pending:
+            entry = next((box for box, text in labels if GAME_ENTRY.fullmatch(text)), None)
+            if entry is not None:
+                first_click = self._game_entry_clicked_at
+                elapsed = self.clock.now() - first_click if first_click is not None else None
+                if elapsed is not None and elapsed >= 10:
+                    # The game's account popup can cover the title without appearing in the game capture.
+                    self._account_confirmation_pending = True
+                    self.log_warning_gated(MSG_ACCOUNT_CONFIRMATION, interval=120, notify=True)
+                elif elapsed is None or not self._game_entry_retried:
+                    if elapsed is not None and elapsed < GAME_ENTRY_RETRY_DELAY:
+                        self.sleep(min(0.7, GAME_ENTRY_RETRY_DELAY - elapsed))
+                        return True
+                    if not self.is_foreground():
+                        self.bring_to_front()
+                    elif self.operate_click(entry, action_name="enter_game_title"):
+                        if first_click is None:
+                            self._game_entry_clicked_at = self.clock.now()
+                            self.log_info("已点击游戏标题页的进入按钮，等待游戏主界面。")
+                        else:
+                            self._game_entry_retried = True
+                            self.log_info("仍在游戏标题页，已重新识别并点击一次进入按钮。")
+        self.sleep(0.7)
+        return True
 
     def back_to_login(self):
         self.ensure_main(in_world=False)
@@ -1073,22 +1163,33 @@ class BaseNTETask(
         def action():
             self.openF1panel()
             feature = self.get_feature_by_name(Labels.f1_domain).mat
-            timer = self.clock.timer(timeout=5)
-            invert = False
-            while not timer.expired():
-                template = iu.binarize_bgr_by_brightness(feature, threshold=20, invert=invert)
-                if entry := self.find_one(
-                    Labels.f1_domain, template=template, box=self.pos.panels.f1.entry_area.to_box()
-                ):
-                    break
-                invert = not invert
-            else:
+            templates = [iu.binarize_bgr_by_brightness(feature, threshold=20, invert=invert)
+                         for invert in (False, True)]
+            sidebar = self.pos.panels.f1.entry_area.to_box()
+            wider_sidebar = self.box_of_screen(0.015, 0.12, 0.12, 0.88, name="f1_sidebar")
+
+            def find_entry():
+                for template in templates:
+                    if entry := self.find_one(Labels.f1_domain, template=template, box=sidebar):
+                        return entry
+                for template in templates:
+                    if entry := self.find_one_scaled(
+                        Labels.f1_domain, template=template, box=wider_sidebar,
+                        scales=(0.8, 0.9, 1.0, 1.1, 1.25), threshold=0.84,
+                    ):
+                        return entry
+
+            entry = self.wait_until(find_entry, time_out=5)
+            if not entry:
                 return False
 
             self.operate_click(entry)
-            return self.wait_panel(
-                Labels.stamina_icon, horizontal_variance=0.1, vertical_variance=0.025
-            )
+            stamina_area = self.box_of_screen(0.65, 0.0, 0.98, 0.13, name="f1_stamina")
+            return self.wait_until(lambda: self.find_one(
+                Labels.stamina_icon, horizontal_variance=0.1, vertical_variance=0.025,
+            ) or self.find_one_scaled(
+                Labels.stamina_icon, box=stamina_area, scales=(0.8, 0.9, 1.0, 1.1, 1.25), threshold=0.84,
+            ), time_out=5, settle_time=0.25)
 
         return self.retry_on_action(
             action=action, reset_action=self.ensure_main, raise_if_failed=True
